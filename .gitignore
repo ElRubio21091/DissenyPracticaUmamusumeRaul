@@ -25,3 +25,6 @@ vendor/
 # Imagenes subidas por usuarios (se conserva la carpeta, no su contenido)
 uploads/characters/*
 !uploads/characters/.gitkeep
+
+# Notas privadas de contexto para la IA (nunca se suben)
+.notas/
