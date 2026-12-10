@@ -12,9 +12,9 @@ function getConexion(): PDO
 
     if ($conexion === null) {
         try {
-            // Nombre de la BDD en minúsculas (case-sensitive: pt04 <> Pt04)
+            // Nombre de la BDD en minúsculas (case-sensitive: pt05 <> Pt05)
             $conexion = new PDO(
-                'mysql:host=localhost;dbname=pt04_raul_rubio;charset=utf8mb4',
+                'mysql:host=localhost;dbname=pt05_raul_rubio;charset=utf8mb4',
                 'root',
                 ''
             );

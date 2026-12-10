@@ -1,14 +1,16 @@
-# Umamusume: Pretty Derby · Pt04
+# Umamusume: Pretty Derby · Pt05
 
 **Autor:** Raul Rubio
+
+> Versiones: la entrega de la PrjF1 (BDD `pt04_raul_rubio`) está marcada con la etiqueta de Git `pt04`. La rama `main` contiene la PrjF2 (BDD `pt05_raul_rubio`).
 
 Web de personajes (characters) con registro, login y gestión de contenido propio.
 Frontend con **Tailwind CSS (CDN)**; backend en **PHP + PDO + MySQL**.
 
 ## Puesta en marcha
 
-1. Importar `sql/pt04_Raul_Rubio.sql` en phpMyAdmin (crea la BDD `pt04_raul_rubio` y las tablas).
-2. *(Opcional)* Importar `sql/pt04_Raul_Rubio_dades_prova.sql`: crea el usuario `trainer` (contraseña `Trainer123`) y 10 personajes de ejemplo.
+1. Importar `sql/pt05_Raul_Rubio.sql` en phpMyAdmin (crea la BDD `pt05_raul_rubio` y las tablas).
+2. *(Opcional)* Importar `sql/pt05_Raul_Rubio_dades_prova.sql`: crea el usuario `trainer` (contraseña `Trainer123`) y 10 personajes de ejemplo.
 3. Servir la carpeta con Apache/XAMPP (usuario `root`, sin contraseña, como pide el enunciado). Abrir `index.php`.
 4. La carpeta `uploads/characters/` necesita permiso de escritura (las imágenes que suben los usuarios).
 5. *(Login con Google)* Copiar `.env.example` como `.env` y poner el `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (ver [Login con Google](#login-con-google-oauth-20)). Sin `.env` la web funciona igual; solo el botón de Google avisa de que no está configurado.
@@ -70,7 +72,7 @@ Las imágenes de los personajes de prueba están en `assets/img/characters/` (in
   **Nunca** se guarda la contraseña ni nada que dé acceso a la cuenta en una cookie.
 - El `state` y el `code_verifier` de OAuth van en **sesión**: si fueran en cookie, el propio navegador podría leerlos o cambiarlos.
 
-## Base de datos (`pt04_raul_rubio`)
+## Base de datos (`pt05_raul_rubio`)
 
 - `usuaris` (`id`, `username` UNIQUE, `email` UNIQUE, `password_hash` (NULL en cuentas creadas con Google), `google_id` UNIQUE (NULL si nunca ha entrado con Google), `data_registre`)
 - `articles` (`id`, `usuari_id` FK → `usuaris.id` con `ON DELETE CASCADE`, `titol`, `cos`, `va`, `imatge`, `data_creacio`, y opcionales: `height`, `frase`, `anniversary`, `weight`)

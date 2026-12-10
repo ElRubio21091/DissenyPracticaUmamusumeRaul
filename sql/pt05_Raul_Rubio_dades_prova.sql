@@ -1,7 +1,7 @@
--- Raul Rubio - Pt04: datos de prueba (OPCIONAL). Importar DESPUES de pt04_Raul_Rubio.sql.
+-- Raul Rubio - Pt05: datos de prueba (OPCIONAL). Importar DESPUES de pt05_Raul_Rubio.sql.
 -- Usuario de prueba: trainer / trainer@example.com / contraseña: Trainer123
 SET NAMES utf8mb4;
-USE `pt04_raul_rubio`;
+USE `pt05_raul_rubio`;
 
 INSERT INTO `usuaris` (`id`,`username`,`email`,`password_hash`) VALUES
 (1,'trainer','trainer@example.com','$2y$10$ZEj7FpFeJYBd6hgEOvxfZ.y.ECn23x9iBNE3mBBoSTpyeVYnP43MG');

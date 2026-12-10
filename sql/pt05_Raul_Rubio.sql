@@ -1,13 +1,13 @@
--- Raul Rubio - Pt04 (Umamusume: Pretty Derby)
+-- Raul Rubio - Pt05 (Umamusume: Pretty Derby)
 -- Esquema de la BDD (sin datos). Importar a nivel de servidor en phpMyAdmin.
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 SET time_zone = "+00:00";
 SET NAMES utf8mb4;
 
-DROP DATABASE IF EXISTS `pt04_raul_rubio`;
-CREATE DATABASE IF NOT EXISTS `pt04_raul_rubio` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE `pt04_raul_rubio`;
+DROP DATABASE IF EXISTS `pt05_raul_rubio`;
+CREATE DATABASE IF NOT EXISTS `pt05_raul_rubio` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE `pt05_raul_rubio`;
 
 -- --------------------------------------------------------
 -- Tabla `usuaris`: usuarios registrados
