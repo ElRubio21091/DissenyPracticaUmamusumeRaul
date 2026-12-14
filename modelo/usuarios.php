@@ -82,3 +82,65 @@ function crearUsuarioGoogle(string $username, string $email, string $googleId): 
     $stmt->execute([':u' => $username, ':e' => $email, ':g' => $googleId]);
     return (int) $pdo->lastInsertId();
 }
+
+/* ---------- Administración ---------- */
+
+/** Consulta en la BDD, no en la sesión. Así si le quito admin a alguien en esa misma sesion se le va a quitar */
+function esUsuarioAdmin(int $usuarioId): bool
+{
+    $stmt = getConexion()->prepare('SELECT admin FROM usuaris WHERE id = :id');
+    $stmt->execute([':id' => $usuarioId]);
+    return (int) $stmt->fetchColumn() === 1;
+}
+
+/**
+ * Todos los usuarios con cuántos personajes tiene cada uno.
+ * LEFT JOIN: también salen los usuarios sin personajes (con 0).
+ * Primero los admins y después por nombre.
+ */
+function listarUsuarios(): array
+{
+    $sql = 'SELECT u.id, u.username, u.email, u.admin, u.data_registre,
+                   COUNT(a.id) AS personajes
+            FROM usuaris u
+            LEFT JOIN articles a ON a.usuari_id = u.id
+            GROUP BY u.id, u.username, u.email, u.admin, u.data_registre
+            ORDER BY u.admin DESC, u.username ASC';
+    $stmt = getConexion()->prepare($sql);
+    $stmt->execute();
+    return $stmt->fetchAll();
+}
+
+/**
+ * Borra un usuario y sus personajes pasan a ser del admin (decisión justificada en el README).
+ * Todo en una transacción: o se hacen los dos pasos o ninguno.
+ * AND admin = 0: un administrador nunca se puede borrar, aunque se fuerce la petición.
+ * Devuelve true si se borró.
+ */
+function borrarUsuarioPasandoPersonajes(int $usuarioId, int $adminId): bool
+{
+    $pdo = getConexion();
+    $pdo->beginTransaction();
+    try {
+        // 1. Primero se pasan los personajes al admin. Si se borrara antes el usuario,
+        //    el ON DELETE CASCADE se llevaría sus personajes por delante.
+        $stmt = $pdo->prepare('UPDATE articles SET usuari_id = :admin WHERE usuari_id = :u');
+        $stmt->execute([':admin' => $adminId, ':u' => $usuarioId]);
+
+        // 2. Después se borra el usuario (nunca un admin)
+        $stmt = $pdo->prepare('DELETE FROM usuaris WHERE id = :u AND admin = 0');
+        $stmt->execute([':u' => $usuarioId]);
+
+        // Si no se borró nada (no existe o era admin), se deshace también el paso 1
+        if ($stmt->rowCount() === 0) {
+            $pdo->rollBack();
+            return false;
+        }
+
+        $pdo->commit();
+        return true;
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+}
