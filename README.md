@@ -13,7 +13,7 @@ Frontend con **Tailwind CSS (CDN)**; backend en **PHP + PDO + MySQL**.
 2. *(Opcional)* Importar `sql/pt05_Raul_Rubio_dades_prova.sql`: crea el usuario normal `trainer` (contraseña `Trainer123`), el **administrador `admin` (contraseña `Admin1234`)** y 10 personajes de ejemplo.
 3. Servir la carpeta con Apache/XAMPP (usuario `root`, sin contraseña, como pide el enunciado). Abrir `index.php`.
 4. La carpeta `uploads/characters/` necesita permiso de escritura (las imágenes que suben los usuarios).
-5. *(Login con Google)* Copiar `.env.example` como `.env` y poner el `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (ver [Login con Google](#login-con-google-oauth-20)). Sin `.env` la web funciona igual; solo el botón de Google avisa de que no está configurado.
+5. Copiar `.env.example` como `.env` y rellenar las credenciales: `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (ver [Login con Google](#login-con-google-oauth-20)) y `RECAPTCHA_SITE_KEY` y `RECAPTCHA_SECRET_KEY` (ver [reCAPTCHA](#recaptcha-tras-3-intentos-fallidos)). Sin `.env` la web funciona igual: el botón de Google avisa de que no está configurado y, tras 3 intentos fallidos, el login se bloquea 15 minutos en vez de mostrar el captcha.
 
 **Requisitos:** PHP 8 con las extensiones `pdo_mysql`, `mbstring` y `fileinfo` (XAMPP las trae activadas) y MySQL/MariaDB.
 **Se necesita conexión a internet**: Tailwind CSS y la tipografía (Google Fonts) se cargan por CDN.
@@ -34,6 +34,7 @@ Las imágenes de los personajes de prueba están en `assets/img/characters/` (in
 | Mantener datos del formulario si hay error | Se devuelven usuario y email. **Las contraseñas no se devuelven al HTML a propósito**: reescribirlas en el `value` las expone en el código fuente de la página. |
 | Sesión activa al menos 40 min | Sesión de **45 min de inactividad**, renovada en cada petición (`config/sesion.php`). |
 | Remember me (Pt05) | Casilla *Remember me (30 days)* en el login. Ver [Remember me](#remember-me-pt05). |
+| reCAPTCHA tras 3 intentos fallidos | reCAPTCHA v2 ("No soy un robot"). Los intentos se cuentan en la BDD. Ver [reCAPTCHA](#recaptcha-tras-3-intentos-fallidos). |
 | Editar solo los posts propios | Doble control: la vista solo muestra los botones al autor, el controlador comprueba la autoría y las consultas `UPDATE`/`DELETE` incluyen `AND usuari_id = :u`. Aunque alguien forzara la URL, el SQL no tocaría posts ajenos. |
 | Paginación (de la Pt03) | 10 por página (2 filas × 5, como el diseño), página por defecto 1, `Anterior`/`Següent` deshabilitados en los extremos, y dos `div` (`#articles` y `#paginacio`). Funciona junto con el buscador. |
 | Formulario de crear / editar | `personaje_form.php`: nombre, VA, descripción e imagen principal, más los datos opcionales de *General info* (frase, cumpleaños, altura, peso) y la gestión de **outfits** (renombrar, cambiar imagen, borrar y añadir hasta 3 nuevos por envío, máximo 10 por personaje). Todo se guarda en una transacción; si algo falla, se deshacen los cambios y las imágenes recién subidas. |
@@ -110,12 +111,33 @@ Si se marca la casilla al hacer login, el usuario entra solo durante **30 días*
 
 **Login con Google:** el *Remember me* solo se ofrece en el login con usuario y contraseña. Google ya mantiene su propia sesión, así que volver a entrar con Google es un solo clic.
 
+## reCAPTCHA tras 3 intentos fallidos
+
+Con **3 contraseñas incorrectas en los últimos 15 minutos** (para ese usuario **o** desde esa IP), el login muestra la casilla *"No soy un robot"* de **reCAPTCHA v2**.
+
+**Cómo funciona:**
+1. Cada contraseña incorrecta se guarda en la tabla `login_intentos` (lo que se escribió en el login, la IP y la fecha).
+2. Si hay 3 o más fallos recientes, la vista pinta el widget con la **clave del sitio** (pública). El script de Google solo se carga en ese caso.
+3. Al enviar, el servidor manda el token del widget a Google (`siteverify`) junto con la **clave secreta**, que nunca sale del servidor (`config/recaptcha.php`, reutilizando `httpJson()` de OAuth).
+4. Si el captcha es necesario y no es válido, **ni siquiera se comprueba la contraseña**: un robot no puede saber si ha acertado.
+5. Al entrar bien se borran los fallos de ese usuario (por su username y por su email).
+
+**Decisiones:**
+- **Los intentos se cuentan en la BDD, no en la sesión:** un robot puede borrar su cookie de sesión y empezar de cero, pero no puede borrar las filas de la BDD.
+- **Por usuario y por IP:** por usuario se protege una cuenta aunque el atacante cambie de IP; por IP se frena a quien prueba muchas cuentas desde el mismo sitio.
+- **La IP es `REMOTE_ADDR`:** cabeceras como `X-Forwarded-For` las puede inventar el cliente.
+- **Al entrar bien solo se borran los fallos del usuario, no los de la IP:** si no, un atacante podría entrar con su propia cuenta para poner a cero el contador de su IP.
+- **Sin FK hacia `usuaris`:** también hay que contar los intentos con usuarios que no existen.
+- **Fail closed:** si no hay claves en el `.env` o Google no responde, no se deja pasar. Sin claves, tras 3 fallos el login se bloquea 15 minutos.
+- **Solo en el login con usuario y contraseña:** el login con Google ya tiene sus propias protecciones.
+
 ## Base de datos (`pt05_raul_rubio`)
 
 - `usuaris` (`id`, `username` UNIQUE, `email` UNIQUE, `password_hash` (NULL en cuentas creadas con Google), `google_id` UNIQUE (NULL si nunca ha entrado con Google), `admin` (1 = administrador), `data_registre`)
 - `articles` (`id`, `usuari_id` FK → `usuaris.id` con `ON DELETE CASCADE`, `titol`, `cos`, `va`, `imatge`, `data_creacio`, y opcionales: `height`, `frase`, `anniversary`, `weight`)
 - `outfits` (`id`, `article_id` FK → `articles.id` con `ON DELETE CASCADE`, `nom`, `imatge`, `ordre`): los trajes que se ven en el carrusel de `personaje.php`
 - `remember_tokens` (`id`, `usuari_id` FK → `usuaris.id` con `ON DELETE CASCADE`, `selector` UNIQUE, `validator_hash`, `expira`): los tokens de *Remember me* (Pt05)
+- `login_intentos` (`id`, `identificador`, `ip`, `fecha`): intentos de login fallidos, para el reCAPTCHA. Sin FK a propósito
 
 Un *article* es un personaje: `titol` = nombre, `cos` = descripción. `va` (doblador) e `imatge` son campos extra que pedía el diseño.
 
