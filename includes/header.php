@@ -19,6 +19,10 @@
 
             <?php if (estaLogueado()): ?>
                 <a href="personaje_form.php" class="rounded-full border border-black bg-brand-pink px-6 py-2 hover:brightness-110">New character</a>
+                <?php if (esAdmin()): ?>
+                    <!-- Solo los administradores ven este enlace (la página lo vuelve a comprobar en el servidor) -->
+                    <a href="admin_usuarios.php"<?= basename($_SERVER['SCRIPT_NAME']) === 'admin_usuarios.php' ? ' aria-current="page"' : '' ?> class="rounded-full border border-black bg-brand-pink px-6 py-2 hover:brightness-110">Manage users</a>
+                <?php endif; ?>
                 <span class="px-2" title="Logged in"><?= e(usuarioNombre()) ?></span>
                 <!-- Logout por POST + CSRF: un simple enlace permitiría cerrar sesión desde otra web -->
                 <form action="logout.php" method="post">
