@@ -9,7 +9,17 @@
 require_once __DIR__ . '/../config/sesion.php';
 require_once __DIR__ . '/../modelo/usuarios.php';
 require_once __DIR__ . '/validacions.php';
+require_once __DIR__ . '/../config/recaptcha.php';
 
+/** Con 3 fallos en los últimos 15 minutos (de ese usuario o desde esa IP) se pide el captcha. */
+const INTENTOS_MAX     = 3;
+const INTENTOS_MINUTOS = 15;
+
+/** ¿Hay que pedir el captcha a este usuario / IP? */
+function captchaNecesario(string $identificador, string $ip): bool
+{
+    return contarIntentosRecientes($identificador, $ip, INTENTOS_MINUTOS) >= INTENTOS_MAX;
+}
 /**
  * Procesa el registro. Devuelve el estado que necesita la vista:
  *  ['errores' => [...], 'datos' => ['username' => ..., 'email' => ...]]
@@ -79,14 +89,22 @@ function procesarRegistro(): array
  */
 function procesarLogin(): array
 {
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '';   // la IP real de la conexión (las cabeceras tipo X-Forwarded-For se pueden falsificar)
+
     // Si hay cookie con el último usuario, se usa para rellenar el campo
     $estado = [
         'errores'       => [],
         'identificador' => $_COOKIE[COOKIE_ULTIMO_USUARIO] ?? '',
         'recordar'      => false,
+        'captcha'       => false,   // ¿la vista tiene que pintar el widget?
     ];
 
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        try {
+            $estado['captcha'] = captchaNecesario($estado['identificador'], $ip);
+        } catch (PDOException $e) {
+            error_log($e->getMessage());
+        }
         return $estado;
     }
 
@@ -105,20 +123,35 @@ function procesarLogin(): array
 
     if (!$errores) {
         try {
-            $usuario = buscarUsuarioPorIdentificador($identificador);
-            // Mismo mensaje si falla el usuario o la contraseña: no revelamos cuál de los dos es.
-            // Las cuentas creadas con Google no tienen contraseña (NULL): solo pueden entrar con Google.
-            if (!$usuario || $usuario['password_hash'] === null
-                || !password_verify($password, $usuario['password_hash'])) {
-                $errores['general'] = 'Incorrect username or password.';
+            if (captchaNecesario($identificador, $ip) && !recaptchaConfigurado()) {
+                // Sin claves no se puede mostrar el captcha: se bloquea en vez de dejar pasar (fail closed)
+                $errores['general'] = 'Too many failed attempts. Please wait ' . INTENTOS_MINUTOS . ' minutes and try again.';
+            } elseif (captchaNecesario($identificador, $ip)
+                      && !verificarRecaptcha($_POST['g-recaptcha-response'] ?? '', $ip)) {
+                // Captcha pedido y no resuelto: ni siquiera se comprueba la contraseña
+                $errores['general'] = 'Please confirm you are not a robot.';
             } else {
-                loguearUsuario($usuario);
-                if ($recordar) {
-                    crearTokenRecordar((int) $usuario['id']);   // Remember me (Pt05)
+                $usuario = buscarUsuarioPorIdentificador($identificador);
+                // Mismo mensaje si falla el usuario o la contraseña: no revelamos cuál de los dos es.
+                // Las cuentas creadas con Google no tienen contraseña (NULL): solo pueden entrar con Google.
+                if (!$usuario || $usuario['password_hash'] === null
+                    || !password_verify($password, $usuario['password_hash'])) {
+                    registrarIntentoFallido($identificador, $ip);
+                    $errores['general'] = 'Incorrect username or password.';
+                } else {
+                    // Login correcto: se borran sus fallos, tanto si los hizo con el usuario como con el email
+                    borrarIntentos($usuario['username']);
+                    borrarIntentos($usuario['email']);
+                    loguearUsuario($usuario);
+                    if ($recordar) {
+                        crearTokenRecordar((int) $usuario['id']);
+                    }
+                    flash('ok', 'Logged in. Hello, ' . $usuario['username'] . '!');
+                    redirigir('index.php');
                 }
-                flash('ok', 'Logged in. Hello, ' . $usuario['username'] . '!');
-                redirigir('index.php');
             }
+            // Para volver a pintar el formulario: ¿hace falta ya el captcha? (p. ej. tras el 3er fallo)
+            $estado['captcha'] = captchaNecesario($identificador, $ip);
         } catch (PDOException $e) {
             error_log($e->getMessage());
             $errores['general'] = 'Login failed. Please try again later.';

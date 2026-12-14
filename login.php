@@ -11,6 +11,7 @@ exigirAnonimo();
 $estado  = procesarLogin();
 $errores = $estado['errores'];
 $recordar = $estado['recordar'];
+$captcha  = $estado['captcha'];
 
 $title = 'Login · Umamusume: Pretty Derby';
 include __DIR__ . '/includes/head.php';
@@ -49,6 +50,14 @@ $inputClass = 'w-full rounded-full border border-black bg-white px-5 py-2.5 text
                        class="h-4 w-4 accent-brand-pink"<?= $recordar ? ' checked' : '' ?>>
                 <label for="remember" class="text-xs font-bold">Remember me (30 days)</label>
             </div>
+            <?php if ($captcha && recaptchaConfigurado()): ?>
+                <!-- Tras 3 intentos fallidos: reCAPTCHA v2. El servidor lo vuelve a comprobar con Google -->
+                <div>
+                    <p class="mb-2 text-xs font-bold">Too many failed attempts. Please confirm you are not a robot.</p>
+                    <div class="g-recaptcha" data-sitekey="<?= e(recaptchaSiteKey()) ?>" data-size="compact"></div>
+                </div>
+                <script src="https://www.google.com/recaptcha/api.js?hl=en" async defer></script>
+            <?php endif; ?>
             <?php include __DIR__ . '/includes/social.php'; ?>
 
             <div class="flex items-center justify-between pt-1">
