@@ -191,3 +191,41 @@ function borrarTokensCaducados(): void
     $stmt = getConexion()->prepare('DELETE FROM remember_tokens WHERE expira <= NOW()');
     $stmt->execute();
 }
+
+
+/* ---------- Intentos de login fallidos (reCAPTCHA) ---------- */
+
+/** Guarda un intento fallido (la fecha la pone MySQL) y, de paso, limpia los de hace más de 1 día. */
+function registrarIntentoFallido(string $identificador, string $ip): void
+{
+    $pdo = getConexion();
+    $pdo->prepare('INSERT INTO login_intentos (identificador, ip) VALUES (:i, :ip)')
+        ->execute([':i' => $identificador, ':ip' => $ip]);
+    $pdo->prepare('DELETE FROM login_intentos WHERE fecha < NOW() - INTERVAL 1 DAY')
+        ->execute();
+}
+
+/**
+ * Fallos recientes (últimos $minutos) de ese usuario O desde esa IP, sumados.
+ * - Por usuario: protege una cuenta aunque el atacante cambie de IP.
+ * - Por IP: frena a quien va probando muchas cuentas distintas desde el mismo sitio.
+ */
+function contarIntentosRecientes(string $identificador, string $ip, int $minutos): int
+{
+    $stmt = getConexion()->prepare(
+        'SELECT COUNT(*) FROM login_intentos
+         WHERE (identificador = :i OR ip = :ip) AND fecha > NOW() - INTERVAL :m MINUTE'
+    );
+    $stmt->execute([':i' => $identificador, ':ip' => $ip, ':m' => $minutos]);
+    return (int) $stmt->fetchColumn();
+}
+
+/**
+ * Al entrar bien, se borran los fallos de ESE usuario (no los de la IP: si no, un atacante
+ * podría entrar con su propia cuenta para poner a cero el contador de su IP y seguir probando).
+ */
+function borrarIntentos(string $identificador): void
+{
+    $stmt = getConexion()->prepare('DELETE FROM login_intentos WHERE identificador = :i');
+    $stmt->execute([':i' => $identificador]);
+}

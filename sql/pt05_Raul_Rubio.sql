@@ -89,3 +89,20 @@ CREATE TABLE `remember_tokens` (
     ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+
+
+-- --------------------------------------------------------
+-- Tabla `login_intentos`: intentos de login FALLIDOS (Pt05, reCAPTCHA)
+--   Se cuentan en la BDD y no en la sesión: un robot puede borrar su cookie de sesión
+--   y empezar de cero, pero no puede borrar estas filas.
+--   Sin FK a `usuaris` a propósito: también se cuentan los intentos con usuarios que no existen.
+-- --------------------------------------------------------
+CREATE TABLE `login_intentos` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `identificador` varchar(100) NOT NULL,          -- lo que se escribió en el login (usuario o email)
+  `ip` varchar(45) NOT NULL,                      -- $_SERVER['REMOTE_ADDR'] (45 = longitud máxima de una IPv6)
+  `fecha` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_identificador_fecha` (`identificador`,`fecha`),
+  KEY `idx_ip_fecha` (`ip`,`fecha`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
