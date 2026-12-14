@@ -13,6 +13,9 @@ require_once __DIR__ . '/../modelo/usuarios.php';   // esAdmin() consulta la BDD
 // Mínimo exigido: 40 min. Se usan 45 min de INACTIVIDAD (se renueva con cada petición).
 const SESION_DURACION = 45 * 60;
 const COOKIE_ULTIMO_USUARIO = 'ultimo_usuario';
+// Remember me: cookie "selector:validator" que dura 30 días
+const COOKIE_RECORDAR = 'remember_me';
+const RECORDAR_DIAS   = 30;
 
 /** Arranca la sesión con parámetros seguros y comprueba si ha caducado por inactividad. */
 function iniciarSesion(): void
@@ -51,7 +54,9 @@ function iniciarSesion(): void
             'samesite' => 'Lax',
             'secure'   => !empty($_SERVER['HTTPS']),
         ]);
-    }
+    }    
+    // Remember me: si no hay sesión pero hay cookie válida, entra solo
+    loginDesdeCookieRecordar();
 }
 
 /** Marca al usuario como logueado. Regenera el id para evitar session fixation. */
@@ -73,6 +78,7 @@ function loguearUsuario(array $usuario): void
 /** Cierra la sesión por completo (datos, cookie de sesión y fichero del servidor). */
 function cerrarSesion(): void
 {
+    olvidarRecordar();   // El logout también borra el "Remember me"
     $_SESSION = [];
     if (ini_get('session.use_cookies')) {
         $p = session_get_cookie_params();
@@ -139,6 +145,100 @@ function exigirAdmin(): void
         flash('error', 'Only administrators can do that.');
         redirigir('index.php');
     }
+}
+
+
+/* ---------- Remember me ---------- */
+
+/**
+ * Crea un token nuevo para el usuario: lo guarda en la BDD (solo el hash del validator)
+ * y manda al navegador la cookie "selector:validator".
+ */
+function crearTokenRecordar(int $usuarioId): void
+{
+    $selector  = bin2hex(random_bytes(12));   // 24 caracteres: sirve para buscar el token
+    $validator = bin2hex(random_bytes(32));   // 64 caracteres: el secreto, solo lo tiene la cookie
+
+    borrarTokensCaducados();                  // limpieza de paso
+    guardarTokenRecordar($usuarioId, $selector, hash('sha256', $validator), RECORDAR_DIAS);
+
+    setcookie(COOKIE_RECORDAR, $selector . ':' . $validator, [
+        'expires'  => time() + RECORDAR_DIAS * 24 * 3600,
+        'path'     => '/',
+        'httponly' => true,                   // JavaScript no puede leerla (si hubiera XSS, no la roba)
+        'samesite' => 'Lax',
+        'secure'   => !empty($_SERVER['HTTPS']),
+    ]);
+}
+
+/** Borra la cookie del navegador (fecha en el pasado) y de $_COOKIE para esta petición. */
+function borrarCookieRecordar(): void
+{
+    setcookie(COOKIE_RECORDAR, '', [
+        'expires'  => time() - 3600,
+        'path'     => '/',
+        'httponly' => true,
+        'samesite' => 'Lax',
+        'secure'   => !empty($_SERVER['HTTPS']),
+    ]);
+    unset($_COOKIE[COOKIE_RECORDAR]);
+}
+
+/** Separa la cookie en [selector, validator], o null si tiene un formato raro. */
+function leerCookieRecordar(): ?array
+{
+    $partes = explode(':', $_COOKIE[COOKIE_RECORDAR] ?? '', 2);
+    return count($partes) === 2 ? $partes : null;
+}
+
+/**
+ * Si no hay sesión pero sí cookie "Remember me" válida, loguea al usuario.
+ * El token se usa UNA sola vez: se borra y se crea otro nuevo (rotación),
+ * así una cookie robada deja de servir en cuanto el usuario de verdad vuelve a entrar.
+ */
+function loginDesdeCookieRecordar(): void
+{
+    if (estaLogueado() || empty($_COOKIE[COOKIE_RECORDAR])) {
+        return;
+    }
+
+    $partes = leerCookieRecordar();
+    if ($partes === null) {
+        borrarCookieRecordar();
+        return;
+    }
+    [$selector, $validator] = $partes;
+
+    try {
+        $token = buscarTokenRecordar($selector);
+        // hash_equals: compara en tiempo constante (no da pistas por lo que tarda)
+        if (!$token || !hash_equals($token['validator_hash'], hash('sha256', $validator))) {
+            borrarCookieRecordar();
+            return;
+        }
+
+        borrarTokenRecordar($selector);           // un solo uso
+        loguearUsuario($token);                   // trae 'id' y 'username', lo que necesita
+        crearTokenRecordar((int) $token['id']);   // rotación: cookie nueva
+        unset($_SESSION['flash']);                // sin "Your session has expired": ha vuelto a entrar solo
+    } catch (PDOException $e) {
+        // Si falla la BDD, simplemente no se le recuerda: tendrá que hacer login normal
+        error_log($e->getMessage());
+    }
+}
+
+/** Al hacer logout: borra el token de la BDD y la cookie. */
+function olvidarRecordar(): void
+{
+    $partes = leerCookieRecordar();
+    if ($partes !== null) {
+        try {
+            borrarTokenRecordar($partes[0]);
+        } catch (PDOException $e) {
+            error_log($e->getMessage());
+        }
+    }
+    borrarCookieRecordar();
 }
 
 /* ---------- Mensajes flash (se muestran una sola vez) ---------- */
