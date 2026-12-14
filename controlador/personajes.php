@@ -304,9 +304,16 @@ function procesarFormularioPersonaje(int $id): array
         }
 
         $pdo->commit();
-    } catch (Throwable $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
+        } catch (Throwable $e) {
+        // Si la conexión se ha perdido, rollBack() también falla. Se captura aparte
+        // para que se borren igualmente las imágenes subidas y se muestre el mensaje amable.
+        // (Sin commit, MySQL descarta la transacción él solo al perder la conexión.)
+        try {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+        } catch (Throwable $e2) {
+            error_log($e2->getMessage());
         }
         foreach ($escritas as $ruta) {
             borrarImagenSubida($ruta);
