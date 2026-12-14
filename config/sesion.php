@@ -9,6 +9,7 @@
  *    rellenar el login la próxima vez. No es sensible y debe sobrevivir al cierre de sesión.
  */
 
+require_once __DIR__ . '/../modelo/usuarios.php';   // esAdmin() consulta la BDD
 // Mínimo exigido: 40 min. Se usan 45 min de INACTIVIDAD (se renueva con cada petición).
 const SESION_DURACION = 45 * 60;
 const COOKIE_ULTIMO_USUARIO = 'ultimo_usuario';
@@ -111,6 +112,31 @@ function exigirLogin(): void
 function exigirAnonimo(): void
 {
     if (estaLogueado()) {
+        redirigir('index.php');
+    }
+}
+
+/**
+ * ¿El usuario logueado es administrador?
+ * Se consulta en la BDD, no en la sesión: si se le quita el admin, deja de serlo en la siguiente petición.
+ * static: el resultado se guarda durante la petición, para no repetir la consulta
+ * (la llaman tanto la cabecera como la página de administración).
+ */
+function esAdmin(): bool
+{
+    static $resultado = null;
+    if ($resultado === null) {
+        $resultado = estaLogueado() && esUsuarioAdmin(usuarioId());
+    }
+    return $resultado;
+}
+
+/** Obliga a ser administrador; si no, vuelve a la home con un aviso.*/
+function exigirAdmin(): void
+{
+    exigirLogin();
+    if (!esAdmin()) {
+        flash('error', 'Only administrators can do that.');
         redirigir('index.php');
     }
 }
