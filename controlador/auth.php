@@ -83,6 +83,7 @@ function procesarLogin(): array
     $estado = [
         'errores'       => [],
         'identificador' => $_COOKIE[COOKIE_ULTIMO_USUARIO] ?? '',
+        'recordar'      => false,
     ];
 
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -92,6 +93,8 @@ function procesarLogin(): array
     $identificador = trim($_POST['identifier'] ?? '');
     $password      = $_POST['password'] ?? '';
     $estado['identificador'] = $identificador;
+    $recordar = isset($_POST['remember']);   // checkbox: si no se marca, no llega
+    $estado['recordar'] = $recordar;
 
     if (!csrfValido()) {
         $estado['errores']['general'] = 'Form expired. Please try again.';
@@ -110,6 +113,9 @@ function procesarLogin(): array
                 $errores['general'] = 'Incorrect username or password.';
             } else {
                 loguearUsuario($usuario);
+                if ($recordar) {
+                    crearTokenRecordar((int) $usuario['id']);   // Remember me (Pt05)
+                }
                 flash('ok', 'Logged in. Hello, ' . $usuario['username'] . '!');
                 redirigir('index.php');
             }

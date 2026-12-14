@@ -10,6 +10,7 @@ require __DIR__ . '/controlador/auth.php';
 exigirAnonimo();
 $estado  = procesarLogin();
 $errores = $estado['errores'];
+$recordar = $estado['recordar'];
 
 $title = 'Login · Umamusume: Pretty Derby';
 include __DIR__ . '/includes/head.php';
@@ -42,7 +43,12 @@ $inputClass = 'w-full rounded-full border border-black bg-white px-5 py-2.5 text
                        autocomplete="current-password" class="<?= $inputClass ?>">
                 <?= errorCampo($errores, 'password') ?>
             </div>
-
+            <!-- Remember me (Pt05): solo para este login, no para Google (justificado en el README) -->
+            <div class="flex items-center gap-2">
+                <input id="remember" name="remember" type="checkbox" value="1"
+                       class="h-4 w-4 accent-brand-pink"<?= $recordar ? ' checked' : '' ?>>
+                <label for="remember" class="text-xs font-bold">Remember me (30 days)</label>
+            </div>
             <?php include __DIR__ . '/includes/social.php'; ?>
 
             <div class="flex items-center justify-between pt-1">
