@@ -18,8 +18,9 @@ CREATE TABLE `usuaris` (
   `email` varchar(100) NOT NULL,
   `password_hash` varchar(255) DEFAULT NULL,      -- resultado de password_hash(), nunca la contraseña en claro.
                                                   -- NULL si la cuenta se creó con Google (no tiene contraseña local)
-  `google_id` varchar(255) DEFAULT NULL,          -- identificador "sub" de Google (login OAuth), NULL si nunca ha entrado con Google
-  `data_registre` timestamp NOT NULL DEFAULT current_timestamp(),
+  `google_id` varchar(255) DEFAULT NULL,          -- identificador "sub" de Google  (login OAuth), NULL si nunca ha entrado con Google.
+  `admin` tinyint(1) NOT NULL DEFAULT 0,          -- 1 = administrador (puede borrar usuarios), 0 = usuario normal
+  `data_registre` timestamp NOT NULL DEFAULT current_timestamp(),          -- identificador "sub" de Google (login OAuth), NULL si nunca ha entrado con Google 
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_username` (`username`),
   UNIQUE KEY `uq_email` (`email`),

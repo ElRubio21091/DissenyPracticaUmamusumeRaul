@@ -1,10 +1,11 @@
 -- Raul Rubio - Pt05: datos de prueba (OPCIONAL). Importar DESPUES de pt05_Raul_Rubio.sql.
--- Usuario de prueba: trainer / trainer@example.com / contraseña: Trainer123
+-- Usuarios de prueba: trainer / Trainer123 (normal) y admin / Admin1234 (administrador)
 SET NAMES utf8mb4;
 USE `pt05_raul_rubio`;
 
-INSERT INTO `usuaris` (`id`,`username`,`email`,`password_hash`) VALUES
-(1,'trainer','trainer@example.com','$2y$10$ZEj7FpFeJYBd6hgEOvxfZ.y.ECn23x9iBNE3mBBoSTpyeVYnP43MG');
+INSERT INTO `usuaris` (`id`,`username`,`email`,`password_hash`,`admin`) VALUES
+(1,'trainer','trainer@example.com','$2y$10$ZEj7FpFeJYBd6hgEOvxfZ.y.ECn23x9iBNE3mBBoSTpyeVYnP43MG',0),
+(2,'admin','admin@example.com','$2y$10$5JOYuHel7YB3.2TlBo9DSexGBYlkXetIFnpQr6f3C3YkEMQwTZ7SO',1);
 
 INSERT INTO `articles` (`usuari_id`,`titol`,`cos`,`va`,`imatge`) VALUES
 (1,'Copano Rickey','Descripcion de prueba de Copano Rickey. Editala desde la web si eres su autor.','Komoni Inagaki','assets/img/characters/copano-rickey.png'),
