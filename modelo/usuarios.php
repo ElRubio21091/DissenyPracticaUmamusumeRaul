@@ -144,3 +144,50 @@ function borrarUsuarioPasandoPersonajes(int $usuarioId, int $adminId): bool
         throw $e;
     }
 }
+
+
+/* ---------- Remember me---------- */
+
+/**
+ * Guarda un token "Remember me" que caduca dentro de $dias días.
+ * La fecha la calcula MySQL (NOW() + INTERVAL) y también se compara con NOW() al buscar:
+ * así se usa siempre el mismo reloj y la zona horaria de PHP no influye.
+ */
+function guardarTokenRecordar(int $usuarioId, string $selector, string $validatorHash, int $dias): void
+{
+    $stmt = getConexion()->prepare(
+        'INSERT INTO remember_tokens (usuari_id, selector, validator_hash, expira)
+         VALUES (:u, :s, :h, NOW() + INTERVAL :d DAY)'
+    );
+    $stmt->execute([':u' => $usuarioId, ':s' => $selector, ':h' => $validatorHash, ':d' => $dias]);
+}
+
+/**
+ * Busca un token NO caducado por su selector, junto con los datos del usuario
+ * que necesita loguearUsuario() (id y username). null si no existe o ha caducado.
+ */
+function buscarTokenRecordar(string $selector): ?array
+{
+    $stmt = getConexion()->prepare(
+        'SELECT t.validator_hash, u.id, u.username
+         FROM remember_tokens t
+         JOIN usuaris u ON u.id = t.usuari_id
+         WHERE t.selector = :s AND t.expira > NOW()'
+    );
+    $stmt->execute([':s' => $selector]);
+    return $stmt->fetch() ?: null;
+}
+
+/** Borra un token (al usarlo, porque se cambia por uno nuevo, o al hacer logout). */
+function borrarTokenRecordar(string $selector): void
+{
+    $stmt = getConexion()->prepare('DELETE FROM remember_tokens WHERE selector = :s');
+    $stmt->execute([':s' => $selector]);
+}
+
+/** Limpieza: borra los tokens caducados, para que la tabla no crezca sin fin. */
+function borrarTokensCaducados(): void
+{
+    $stmt = getConexion()->prepare('DELETE FROM remember_tokens WHERE expira <= NOW()');
+    $stmt->execute();
+}
