@@ -33,6 +33,7 @@ Las imágenes de los personajes de prueba están en `assets/img/characters/` (in
 | Contraseña encriptada | `password_hash()` al registrar y `password_verify()` al entrar. Nunca se guarda en claro. |
 | Mantener datos del formulario si hay error | Se devuelven usuario y email. **Las contraseñas no se devuelven al HTML a propósito**: reescribirlas en el `value` las expone en el código fuente de la página. |
 | Sesión activa al menos 40 min | Sesión de **45 min de inactividad**, renovada en cada petición (`config/sesion.php`). |
+| Remember me (Pt05) | Casilla *Remember me (30 days)* en el login. Ver [Remember me](#remember-me-pt05). |
 | Editar solo los posts propios | Doble control: la vista solo muestra los botones al autor, el controlador comprueba la autoría y las consultas `UPDATE`/`DELETE` incluyen `AND usuari_id = :u`. Aunque alguien forzara la URL, el SQL no tocaría posts ajenos. |
 | Paginación (de la Pt03) | 10 por página (2 filas × 5, como el diseño), página por defecto 1, `Anterior`/`Següent` deshabilitados en los extremos, y dos `div` (`#articles` y `#paginacio`). Funciona junto con el buscador. |
 | Formulario de crear / editar | `personaje_form.php`: nombre, VA, descripción e imagen principal, más los datos opcionales de *General info* (frase, cumpleaños, altura, peso) y la gestión de **outfits** (renombrar, cambiar imagen, borrar y añadir hasta 3 nuevos por envío, máximo 10 por personaje). Todo se guarda en una transacción; si algo falla, se deshacen los cambios y las imágenes recién subidas. |
@@ -87,14 +88,34 @@ Se hace en una **transacción** (`borrarUsuarioPasandoPersonajes()`): primero `U
 - **Sesión (servidor)** para todo lo que no debe poder tocar el usuario: quién está logueado, el token CSRF y los mensajes de aviso. Solo viaja un identificador opaco en la cookie `PHPSESSID`
   (`HttpOnly`, `SameSite=Lax`, y `Secure` si hay HTTPS). Al iniciar sesión se regenera el id (evita *session fixation*).
 - **Cookie (navegador)** solo para algo no sensible que debe sobrevivir al cierre de sesión: `ultimo_usuario` guarda el nombre de usuario 30 días para rellenar el login.
-  **Nunca** se guarda la contraseña ni nada que dé acceso a la cuenta en una cookie.
+  **Nunca** se guarda en una cookie la contraseña, su hash ni el id del usuario. La única cookie que da acceso es la de *Remember me*, que lleva un token aleatorio de un solo uso (ver [Remember me](#remember-me-pt05)).
 - El `state` y el `code_verifier` de OAuth van en **sesión**: si fueran en cookie, el propio navegador podría leerlos o cambiarlos.
+
+## Remember me (Pt05)
+
+Si se marca la casilla al hacer login, el usuario entra solo durante **30 días** aunque cierre el navegador o caduque la sesión de 45 min.
+
+**Cómo funciona (patrón *selector + validator*):**
+1. Al hacer login se generan dos valores aleatorios con `random_bytes()`: el **selector** (para buscar) y el **validator** (el secreto).
+2. La cookie `remember_me` (`HttpOnly`, `SameSite=Lax`) guarda `selector:validator`. En la tabla `remember_tokens` solo se guarda el selector y el **hash SHA-256 del validator**, con su fecha de caducidad.
+3. Si llega alguien sin sesión pero con la cookie, se busca el selector, se comprueba que no haya caducado y se compara el hash con `hash_equals()`. Si es correcto, se le loguea.
+4. **Rotación:** cada token se usa una sola vez. Al entrar se borra y se crea uno nuevo, así una cookie robada deja de servir en cuanto se usa.
+5. El logout borra el token de la BDD y la cookie. Si se borra el usuario, sus tokens se borran solos (`ON DELETE CASCADE`).
+
+**Por qué así y no de otra forma:**
+- No se guarda el `id` del usuario en la cookie: el usuario puede modificar sus cookies y entraría como otro.
+- No se guarda la contraseña ni su hash en la cookie: si se robara la cookie, se tendría la contraseña.
+- En la BDD solo está el hash del validator: si alguien robara la BDD, no podría fabricar cookies válidas. Se usa SHA-256 y no `password_hash()` porque el validator ya es aleatorio y largo; un hash lento solo hace falta contra contraseñas que inventan las personas.
+- La caducidad la calcula y la comprueba MySQL (`NOW() + INTERVAL 30 DAY`), para no depender de la zona horaria de PHP.
+
+**Login con Google:** el *Remember me* solo se ofrece en el login con usuario y contraseña. Google ya mantiene su propia sesión, así que volver a entrar con Google es un solo clic.
 
 ## Base de datos (`pt05_raul_rubio`)
 
-- `usuaris` (`id`, `username` UNIQUE, `email` UNIQUE, `password_hash` (NULL en cuentas creadas con Google), `google_id` UNIQUE (NULL si nunca ha entrado con Google), `data_registre`)
+- `usuaris` (`id`, `username` UNIQUE, `email` UNIQUE, `password_hash` (NULL en cuentas creadas con Google), `google_id` UNIQUE (NULL si nunca ha entrado con Google), `admin` (1 = administrador), `data_registre`)
 - `articles` (`id`, `usuari_id` FK → `usuaris.id` con `ON DELETE CASCADE`, `titol`, `cos`, `va`, `imatge`, `data_creacio`, y opcionales: `height`, `frase`, `anniversary`, `weight`)
 - `outfits` (`id`, `article_id` FK → `articles.id` con `ON DELETE CASCADE`, `nom`, `imatge`, `ordre`): los trajes que se ven en el carrusel de `personaje.php`
+- `remember_tokens` (`id`, `usuari_id` FK → `usuaris.id` con `ON DELETE CASCADE`, `selector` UNIQUE, `validator_hash`, `expira`): los tokens de *Remember me* (Pt05)
 
 Un *article* es un personaje: `titol` = nombre, `cos` = descripción. `va` (doblador) e `imatge` son campos extra que pedía el diseño.
 
