@@ -67,3 +67,25 @@ CREATE TABLE `outfits` (
   CONSTRAINT `fk_outfits_articles` FOREIGN KEY (`article_id`) REFERENCES `articles` (`id`)
     ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+
+-- --------------------------------------------------------
+-- Tabla `remember_tokens`: sesiones "Remember me" (Pt05)
+--   La cookie guarda "selector:validator". Aquí solo se guarda el selector (para buscar)
+--   y el HASH SHA-256 del validator: si alguien robara la BDD, no podría fabricar cookies válidas.
+--   Un usuario puede tener varios (uno por navegador/dispositivo).
+-- --------------------------------------------------------
+CREATE TABLE `remember_tokens` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `usuari_id` int(11) NOT NULL,
+  `selector` char(24) NOT NULL,                   -- 12 bytes aleatorios en hexadecimal
+  `validator_hash` char(64) NOT NULL,             -- hash('sha256', validator) en hexadecimal
+  `expira` datetime NOT NULL,                     -- a partir de esta fecha el token ya no vale
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_selector` (`selector`),
+  KEY `idx_usuari` (`usuari_id`),
+  CONSTRAINT `fk_tokens_usuaris` FOREIGN KEY (`usuari_id`) REFERENCES `usuaris` (`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
