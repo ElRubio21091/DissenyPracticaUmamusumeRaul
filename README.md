@@ -10,7 +10,7 @@ Frontend con **Tailwind CSS (CDN)**; backend en **PHP + PDO + MySQL**.
 ## Puesta en marcha
 
 1. Importar `sql/pt05_Raul_Rubio.sql` en phpMyAdmin (crea la BDD `pt05_raul_rubio` y las tablas).
-2. *(Opcional)* Importar `sql/pt05_Raul_Rubio_dades_prova.sql`: crea el usuario `trainer` (contraseña `Trainer123`) y 10 personajes de ejemplo.
+2. *(Opcional)* Importar `sql/pt05_Raul_Rubio_dades_prova.sql`: crea el usuario normal `trainer` (contraseña `Trainer123`), el **administrador `admin` (contraseña `Admin1234`)** y 10 personajes de ejemplo.
 3. Servir la carpeta con Apache/XAMPP (usuario `root`, sin contraseña, como pide el enunciado). Abrir `index.php`.
 4. La carpeta `uploads/characters/` necesita permiso de escritura (las imágenes que suben los usuarios).
 5. *(Login con Google)* Copiar `.env.example` como `.env` y poner el `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (ver [Login con Google](#login-con-google-oauth-20)). Sin `.env` la web funciona igual; solo el botón de Google avisa de que no está configurado.
@@ -39,6 +39,24 @@ Las imágenes de los personajes de prueba están en `assets/img/characters/` (in
 | Detalle del personaje | `personaje.php`: carrusel de outfits accesible (botones reales, `aria-live`), VA, frase, General Info y descripción. |
 | Funciones | Toda la lógica está en funciones (`modelo/`, `controlador/`, `config/`). |
 | Git | Repositorio Git. Cada fichero lleva mi nombre y el código está comentado. |
+
+## Usuario administrador (Pt05)
+
+**Credenciales:** usuario `admin`, contraseña `Admin1234` (se crea con `sql/pt05_Raul_Rubio_dades_prova.sql`).
+
+- La tabla `usuaris` tiene la columna `admin` (`1` = administrador, `0` = usuario normal).
+- El administrador ve el enlace **Manage users** (`admin_usuarios.php`): lista de usuarios con su email, nº de personajes y fecha de registro, y un botón para borrarlos.
+- **Seguridad:** el permiso se comprueba en el servidor en cada petición (`exigirAdmin()`), consultando la BDD y no la sesión. El borrado solo acepta POST con token CSRF. Un administrador nunca se puede borrar: ni a sí mismo, ni a otro (`DELETE ... WHERE id = :u AND admin = 0`).
+
+### ¿Qué pasa con los personajes de un usuario borrado?
+**Pasan a ser del administrador que lo borra.** Se descartaron las otras dos opciones:
+
+| Opción | Por qué no |
+|---|---|
+| Borrarlos con el usuario (`ON DELETE CASCADE`) | Se perdería contenido de la web que otros usuarios pueden estar viendo. |
+| Dejarlos sin dueño (`usuari_id = NULL`) | Nadie podría editarlos ni borrarlos, y habría que cambiar la BDD y todas las consultas de autoría. |
+
+Se hace en una **transacción** (`borrarUsuarioPasandoPersonajes()`): primero `UPDATE articles SET usuari_id = admin`, después `DELETE` del usuario. Si el usuario no se puede borrar, se hace `rollBack()` y los personajes vuelven a su dueño. El orden importa: si se borrara primero el usuario, el `ON DELETE CASCADE` de la tabla `articles` se llevaría sus personajes.
 
 ## Login con Google (OAuth 2.0)
 
