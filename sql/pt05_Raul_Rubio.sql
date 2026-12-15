@@ -20,6 +20,7 @@ CREATE TABLE `usuaris` (
                                                   -- NULL si la cuenta se creó con Google (no tiene contraseña local)
   `google_id` varchar(255) DEFAULT NULL,          -- identificador "sub" de Google (login OAuth), NULL si nunca ha entrado con Google
   `admin` tinyint(1) NOT NULL DEFAULT 0,          -- 1 = administrador (puede borrar usuarios), 0 = usuario normal
+  `avatar` varchar(255) DEFAULT NULL,             -- ruta de la foto de perfil (uploads/avatars/...), NULL = sin avatar (se ve la inicial)
   `data_registre` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_username` (`username`),
