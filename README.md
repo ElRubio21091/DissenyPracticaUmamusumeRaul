@@ -12,12 +12,12 @@ Frontend con **Tailwind CSS (CDN)**; backend en **PHP + PDO + MySQL**.
 1. Importar `sql/pt05_Raul_Rubio.sql` en phpMyAdmin (crea la BDD `pt05_raul_rubio` y las tablas).
 2. *(Opcional)* Importar `sql/pt05_Raul_Rubio_dades_prova.sql`: crea el usuario normal `trainer` (contraseña `Trainer123`), el **administrador `admin` (contraseña `Admin1234`)** y 10 personajes de ejemplo.
 3. Servir la carpeta con Apache/XAMPP (usuario `root`, sin contraseña, como pide el enunciado). Abrir `index.php`.
-4. La carpeta `uploads/characters/` necesita permiso de escritura (las imágenes que suben los usuarios).
+4. Las carpetas `uploads/characters/` y `uploads/avatars/` necesitan permiso de escritura (las imágenes que suben los usuarios).
 5. Copiar `.env.example` como `.env` y rellenar las credenciales: `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (ver [Login con Google](#login-con-google-oauth-20)) y `RECAPTCHA_SITE_KEY` y `RECAPTCHA_SECRET_KEY` (ver [reCAPTCHA](#recaptcha-tras-3-intentos-fallidos)). Sin `.env` la web funciona igual: el botón de Google avisa de que no está configurado y, tras 3 intentos fallidos, el login se bloquea 15 minutos en vez de mostrar el captcha.
 
 **Requisitos:** PHP 8 con las extensiones `pdo_mysql`, `mbstring` y `fileinfo` (XAMPP las trae activadas) y MySQL/MariaDB.
 **Se necesita conexión a internet**: Tailwind CSS y la tipografía (Google Fonts) se cargan por CDN.
-Las imágenes de los personajes de prueba están en `assets/img/characters/` (incluidas en el repositorio). Solo se ignora el contenido de `uploads/characters/`, que son las imágenes que suben los usuarios mientras usan la web.
+Las imágenes de los personajes de prueba están en `assets/img/characters/` (incluidas en el repositorio). Solo se ignora el contenido de `uploads/characters/` y `uploads/avatars/`, que son las imágenes que suben los usuarios mientras usan la web.
 
 ## Qué hace
 
@@ -38,6 +38,7 @@ Las imágenes de los personajes de prueba están en `assets/img/characters/` (in
 | Editar solo los posts propios | Doble control: la vista solo muestra los botones al autor, el controlador comprueba la autoría y las consultas `UPDATE`/`DELETE` incluyen `AND usuari_id = :u`. Aunque alguien forzara la URL, el SQL no tocaría posts ajenos. |
 | Paginación (de la Pt03) | 10 por página (2 filas × 5, como el diseño), página por defecto 1, `Anterior`/`Següent` deshabilitados en los extremos, y dos `div` (`#articles` y `#paginacio`). Funciona junto con el buscador. |
 | Ordenación y posts por página (Pt05) | Desplegables *Sort by* (más nuevos, más antiguos, A→Z, Z→A) y *Per page* (5, 10, 15, 20) en la Home. Ver [Ordenación y posts por página](#ordenación-y-posts-por-página-pt05). |
+| Editar perfil (Pt05) | *My profile* (`perfil.php`, enlace en el nombre de la cabecera): avatar, username y email con los datos actuales ya rellenados. Ver [Editar perfil](#editar-perfil-pt05). |
 | Formulario de crear / editar | `personaje_form.php`: nombre, VA, descripción e imagen principal, más los datos opcionales de *General info* (frase, cumpleaños, altura, peso) y la gestión de **outfits** (renombrar, cambiar imagen, borrar y añadir hasta 3 nuevos por envío, máximo 10 por personaje). Todo se guarda en una transacción; si algo falla, se deshacen los cambios y las imágenes recién subidas. **Rediseño (Pt05):** al entrar solo se ven los campos obligatorios; *Additional info* abre los opcionales a la derecha (el bloque obligatorio se desliza a la izquierda, mientras el título, *Additional outfits* y *Create* se quedan quietos, con una transición de 0,35 s, desactivada si el sistema pide reducir movimiento) y *Additional outfits* abre los outfits debajo, de uno en uno (cada outfit rellenado se encoge en una tarjeta con miniatura). Se abren solos al editar si tienen datos o si hay errores. El título, los campos y los botones (incluido *Create*) empiezan en el mismo borde izquierdo. Es mejora progresiva (`assets/js/personaje_form.js`): sin JavaScript se ve todo abierto y funciona igual. |
 | Foco de teclado visible | Regla global `:focus-visible` en `includes/head.php`: doble anillo, blanco pegado al elemento y negro por fuera, para que destaque sobre cualquier fondo (el azul de la cabecera, el lila de los botones o el fondo claro). Solo aparece al navegar con teclado, no al hacer clic. |
 | Detalle del personaje | `personaje.php`: carrusel de outfits accesible (botones reales, `aria-live`), VA, frase, General Info y descripción. |
@@ -113,6 +114,25 @@ Si se marca la casilla al hacer login, el usuario entra solo durante **30 días*
 
 **Login con Google:** el *Remember me* solo se ofrece en el login con usuario y contraseña. Google ya mantiene su propia sesión, así que volver a entrar con Google es un solo clic.
 
+## Editar perfil (Pt05)
+
+El nombre de usuario de la cabecera (con su avatar, o la inicial si no tiene) es un enlace a **My profile** (`perfil.php`). El formulario sale con los datos actuales ya rellenados.
+
+| Tipo de cuenta | Qué puede cambiar |
+|---|---|
+| Con contraseña (registro normal) | Avatar, username y email |
+| Creada con Google (sin contraseña) | Avatar y username. El email lo gestiona Google |
+
+- **Cambiar el email pide la contraseña actual** (`password_verify`). Si alguien se deja la sesión abierta, otra persona no puede poner su email y quedarse con la cuenta. El avatar y el username no la piden.
+- **Siempre sobre el usuario de la sesión** (`usuarioId()`): el formulario no lleva id, y si se añade uno a mano se ignora.
+- **Validación reutilizada** del registro (`errorUsername()`, `errorEmail()`) y de las imágenes (`validarImagenSubida()`: contenido real, máx. 2 MB, JPG/PNG/WEBP).
+- **Duplicados:** se comprueba que el username o el email no los use **otro** usuario (`... AND id <> :id`). Si dos personas lo guardan a la vez, el `UNIQUE` de la BDD lanza el error 23000 y se muestra un aviso en vez de fallar.
+- **Avatar:** se guarda en `uploads/avatars/` con nombre aleatorio. El antiguo se borra del disco **después** de guardar en la BDD; si la BDD falla, se borra el nuevo para no dejar ficheros sueltos. También se borra al quitarlo (*Remove avatar*) y cuando el admin borra al usuario.
+- **Después de guardar** se actualiza el username en la sesión (la cabecera lo lee de ahí) y en la cookie `ultimo_usuario`, y se hace POST → redirect → GET con un aviso.
+- **Vista previa** del avatar con JavaScript (`assets/js/perfil.js`). Sin JS funciona igual.
+
+Decisión: no se incluye cambiar la contraseña, para mantener el perfil sencillo (avatar, username y email).
+
 ## Ordenación y posts por página (Pt05)
 
 En la Home, al lado de *UMAMUSUME*, hay un formulario GET con dos desplegables y el botón *Apply*:
@@ -154,7 +174,7 @@ Con **3 contraseñas incorrectas en los últimos 15 minutos** (para ese usuario 
 
 ## Base de datos (`pt05_raul_rubio`)
 
-- `usuaris` (`id`, `username` UNIQUE, `email` UNIQUE, `password_hash` (NULL en cuentas creadas con Google), `google_id` UNIQUE (NULL si nunca ha entrado con Google), `admin` (1 = administrador), `data_registre`)
+- `usuaris` (`id`, `username` UNIQUE, `email` UNIQUE, `password_hash` (NULL en cuentas creadas con Google), `google_id` UNIQUE (NULL si nunca ha entrado con Google), `admin` (1 = administrador), `avatar` (ruta en `uploads/avatars/`, NULL = se ve la inicial), `data_registre`)
 - `articles` (`id`, `usuari_id` FK → `usuaris.id` con `ON DELETE CASCADE`, `titol`, `cos`, `va`, `imatge`, `data_creacio`, y opcionales: `height`, `frase`, `anniversary`, `weight`)
 - `outfits` (`id`, `article_id` FK → `articles.id` con `ON DELETE CASCADE`, `nom`, `imatge`, `ordre`): los trajes que se ven en el carrusel de `personaje.php`
 - `remember_tokens` (`id`, `usuari_id` FK → `usuaris.id` con `ON DELETE CASCADE`, `selector` UNIQUE, `validator_hash`, `expira`): los tokens de *Remember me* (Pt05)
@@ -167,7 +187,7 @@ Un *article* es un personaje: `titol` = nombre, `cos` = descripción. `va` (dobl
 - **Inyección SQL:** todas las consultas son Prepared Statements con `ATTR_EMULATE_PREPARES = false`. Los comodines `%` y `_` del buscador se escapan.
 - **XSS:** todo lo que viene de usuarios o BDD se imprime con `e()` (`htmlspecialchars`).
 - **CSRF:** token en todos los formularios POST. Login, registro, crear, editar, borrar y logout lo comprueban. Borrar y logout solo aceptan POST (un enlace no puede borrar nada).
-- **Subida de imágenes:** se valida el contenido real con `finfo` + `getimagesize` (no la extensión del cliente), máximo 2 MB, solo JPG/PNG/WEBP, nombre aleatorio, y `uploads/.htaccess` prohíbe ejecutar PHP en esa carpeta. Al borrar o reemplazar un personaje se borra su imagen anterior, pero nunca las de `assets/`.
+- **Subida de imágenes:** se valida el contenido real con `finfo` + `getimagesize` (no la extensión del cliente), máximo 2 MB, solo JPG/PNG/WEBP, nombre aleatorio, y `uploads/.htaccess` prohíbe ejecutar PHP en esa carpeta. Al borrar o reemplazar un personaje (o un avatar) se borra su imagen anterior, pero nunca las de `assets/`.
 - **Login:** mismo mensaje si falla el usuario o la contraseña, para no revelar qué usuarios existen.
 
 ## Estructura
