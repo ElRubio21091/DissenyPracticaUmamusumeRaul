@@ -308,6 +308,7 @@ $tarjetaClass = 'flex w-36 flex-col items-center gap-1 rounded-2xl border border
         main[data-animar] .columna-form { transition: none; }
     }
 </style>
+<script src="assets/js/input_fichero.js"></script>
 <script src="assets/js/personaje_form.js"></script>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>
