@@ -9,8 +9,53 @@ require_once __DIR__ . '/../config/sesion.php';
 require_once __DIR__ . '/../modelo/personajes.php';
 require_once __DIR__ . '/validacions.php';
 
-/** Personajes por página (2 filas de 5, como en el diseño). */
+/** Personajes por página por defecto (2 filas de 5, como en el diseño). */
 const PERSONAJES_POR_PAGINA = 10;
+/** Opciones de "Per page" que se aceptan (múltiplos de 5 porque la cuadrícula tiene 5 columnas). */
+const POR_PAGINA_OPCIONES = [5, 10, 15, 20];
+/** Órdenes que se aceptan (clave que viaja en la URL => texto del desplegable). El primero es el de por defecto. */
+const ORDENES = [
+    'newest' => 'Newest first',
+    'oldest' => 'Oldest first',
+    'az'     => 'Name A→Z',
+    'za'     => 'Name Z→A',
+];
+/** Cookies donde se recuerda la preferencia del listado, y cuántos días. */
+const COOKIE_ORDEN      = 'sort';
+const COOKIE_POR_PAGINA = 'per_page';
+const PREFERENCIA_DIAS  = 30;
+
+/**
+ * Lee una preferencia del listado (orden o nº por página) con esta prioridad:
+ *   1. Lo que venga en la URL (?orden=... / ?por_pagina=...), si está en la lista blanca → se guarda en la cookie.
+ *   2. Lo que haya en la cookie, si sigue siendo válido (la cookie la puede editar el usuario: también se valida).
+ *   3. El valor por defecto.
+ * Se compara como texto con in_array estricto: así "10abc" o "DROP TABLE" nunca se aceptan.
+ */
+function preferenciaListado(string $parametro, string $cookie, array $permitidos, string $defecto): string
+{
+    $permitidos = array_map('strval', $permitidos);
+
+    $deUrl = $_GET[$parametro] ?? null;
+    if (is_string($deUrl) && in_array($deUrl, $permitidos, true)) {
+        if (($_COOKIE[$cookie] ?? null) !== $deUrl) {
+            setcookie($cookie, $deUrl, [
+                'expires'  => time() + PREFERENCIA_DIAS * 24 * 3600,
+                'path'     => '/',
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+        }
+        return $deUrl;
+    }
+
+    $deCookie = $_COOKIE[$cookie] ?? null;
+    if (is_string($deCookie) && in_array($deCookie, $permitidos, true)) {
+        return $deCookie;
+    }
+
+    return $defecto;
+}
 /** Carpeta (relativa a la raíz web) donde se guardan las imágenes subidas. */
 const CARPETA_SUBIDAS = 'uploads/characters/';
 /** Máximo de outfits por personaje y huecos vacíos para añadir nuevos en cada envío del formulario. */
@@ -18,14 +63,19 @@ const OUTFITS_MAX = 10;
 const OUTFITS_NUEVOS_POR_FORM = 3;
 
 /**
- * Prepara los datos de la Home: personajes de la página actual, paginación y búsqueda.
+ * Prepara los datos de la Home: personajes de la página actual, paginación, búsqueda, orden y nº por página.
  * Si no hay ningún artículo en toda la BDD y el usuario está logueado,
  * lo manda al formulario de alta para que cree el primero.
  */
 function datosHome(): array
 {
     try {
-        $busqueda = trim($_GET['q'] ?? '');
+        // is_string: con ?q[]=x llegaría un array y trim() daría un error fatal
+        $busqueda = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
+
+        // Orden y nº por página: URL > cookie > por defecto, siempre dentro de la lista blanca
+        $orden     = preferenciaListado('orden', COOKIE_ORDEN, array_keys(ORDENES), array_key_first(ORDENES));
+        $porPagina = (int) preferenciaListado('por_pagina', COOKIE_POR_PAGINA, POR_PAGINA_OPCIONES, (string) PERSONAJES_POR_PAGINA);
 
         // Sin ningún personaje en toda la BDD: redirigimos a crear el primero
         $total = contarPersonajes($busqueda);
@@ -34,7 +84,7 @@ function datosHome(): array
             redirigir('personaje_form.php');
         }
 
-        $totalPaginas = max(1, (int) ceil($total / PERSONAJES_POR_PAGINA));
+        $totalPaginas = max(1, (int) ceil($total / $porPagina));
 
         // Página actual: por defecto 1 si falta o no es un entero válido
         $pagina = filter_var($_GET['pagina'] ?? 1, FILTER_VALIDATE_INT);
@@ -45,13 +95,15 @@ function datosHome(): array
             $pagina = $totalPaginas;
         }
 
-        $desplazamiento = ($pagina - 1) * PERSONAJES_POR_PAGINA;
+        $desplazamiento = ($pagina - 1) * $porPagina;
 
         return [
-            'personajes'   => listarPersonajesPaginado($busqueda, PERSONAJES_POR_PAGINA, $desplazamiento),
+            'personajes'   => listarPersonajesPaginado($busqueda, $porPagina, $desplazamiento, $orden),
             'pagina'       => $pagina,
             'totalPaginas' => $totalPaginas,
             'busqueda'     => $busqueda,
+            'orden'        => $orden,
+            'porPagina'    => $porPagina,
             'total'        => $total,
         ];
     } catch (PDOException $e) {

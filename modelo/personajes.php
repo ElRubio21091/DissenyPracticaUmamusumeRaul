@@ -18,15 +18,31 @@ function contarPersonajes(string $busqueda = ''): int
 }
 
 /**
+ * Trozo de ORDER BY para cada orden permitido.
+ * ORDER BY no admite placeholders de PDO (solo sirven para valores, no para nombres de columna),
+ * así que nunca se concatena lo que llega del usuario: se elige uno de estos textos fijos (lista blanca).
+ * El id final es el desempate: con la misma fecha o el mismo nombre el orden no cambia entre páginas.
+ */
+function sqlOrden(string $orden): string
+{
+    return match ($orden) {
+        'oldest' => 'data_creacio ASC, id ASC',
+        'az'     => 'titol ASC, id ASC',
+        'za'     => 'titol DESC, id DESC',
+        default  => 'data_creacio DESC, id DESC',   // newest
+    };
+}
+
+/**
  * Personajes de una página. LIMIT/OFFSET se enlazan como INT
  * (con prepares reales MySQL no acepta LIMIT '10').
  */
-function listarPersonajesPaginado(string $busqueda, int $limite, int $desplazamiento): array
+function listarPersonajesPaginado(string $busqueda, int $limite, int $desplazamiento, string $orden = 'newest'): array
 {
     $sql = 'SELECT id, usuari_id, titol, va, imatge
             FROM articles
             WHERE titol LIKE :q
-            ORDER BY id ASC
+            ORDER BY ' . sqlOrden($orden) . '
             LIMIT :limite OFFSET :desplazamiento';
     $stmt = getConexion()->prepare($sql);
     $stmt->bindValue(':q', '%' . escaparLike($busqueda) . '%');

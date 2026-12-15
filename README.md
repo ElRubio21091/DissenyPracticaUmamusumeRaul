@@ -37,6 +37,7 @@ Las imágenes de los personajes de prueba están en `assets/img/characters/` (in
 | reCAPTCHA tras 3 intentos fallidos | reCAPTCHA v2 ("No soy un robot"). Los intentos se cuentan en la BDD. Ver [reCAPTCHA](#recaptcha-tras-3-intentos-fallidos). |
 | Editar solo los posts propios | Doble control: la vista solo muestra los botones al autor, el controlador comprueba la autoría y las consultas `UPDATE`/`DELETE` incluyen `AND usuari_id = :u`. Aunque alguien forzara la URL, el SQL no tocaría posts ajenos. |
 | Paginación (de la Pt03) | 10 por página (2 filas × 5, como el diseño), página por defecto 1, `Anterior`/`Següent` deshabilitados en los extremos, y dos `div` (`#articles` y `#paginacio`). Funciona junto con el buscador. |
+| Ordenación y posts por página (Pt05) | Desplegables *Sort by* (más nuevos, más antiguos, A→Z, Z→A) y *Per page* (5, 10, 15, 20) en la Home. Ver [Ordenación y posts por página](#ordenación-y-posts-por-página-pt05). |
 | Formulario de crear / editar | `personaje_form.php`: nombre, VA, descripción e imagen principal, más los datos opcionales de *General info* (frase, cumpleaños, altura, peso) y la gestión de **outfits** (renombrar, cambiar imagen, borrar y añadir hasta 3 nuevos por envío, máximo 10 por personaje). Todo se guarda en una transacción; si algo falla, se deshacen los cambios y las imágenes recién subidas. **Rediseño (Pt05):** al entrar solo se ven los campos obligatorios; *Additional info* abre los opcionales a la derecha (el bloque obligatorio se desliza a la izquierda, mientras el título, *Additional outfits* y *Create* se quedan quietos, con una transición de 0,35 s, desactivada si el sistema pide reducir movimiento) y *Additional outfits* abre los outfits debajo, de uno en uno (cada outfit rellenado se encoge en una tarjeta con miniatura). Se abren solos al editar si tienen datos o si hay errores. El título, los campos y los botones (incluido *Create*) empiezan en el mismo borde izquierdo. Es mejora progresiva (`assets/js/personaje_form.js`): sin JavaScript se ve todo abierto y funciona igual. |
 | Foco de teclado visible | Regla global `:focus-visible` en `includes/head.php`: doble anillo, blanco pegado al elemento y negro por fuera, para que destaque sobre cualquier fondo (el azul de la cabecera, el lila de los botones o el fondo claro). Solo aparece al navegar con teclado, no al hacer clic. |
 | Detalle del personaje | `personaje.php`: carrusel de outfits accesible (botones reales, `aria-live`), VA, frase, General Info y descripción. |
@@ -89,7 +90,7 @@ Se hace en una **transacción** (`borrarUsuarioPasandoPersonajes()`): primero `U
 
 - **Sesión (servidor)** para todo lo que no debe poder tocar el usuario: quién está logueado, el token CSRF y los mensajes de aviso. Solo viaja un identificador opaco en la cookie `PHPSESSID`
   (`HttpOnly`, `SameSite=Lax`, y `Secure` si hay HTTPS). Al iniciar sesión se regenera el id (evita *session fixation*).
-- **Cookie (navegador)** solo para algo no sensible que debe sobrevivir al cierre de sesión: `ultimo_usuario` guarda el nombre de usuario 30 días para rellenar el login.
+- **Cookie (navegador)** solo para algo no sensible que debe sobrevivir al cierre de sesión: `ultimo_usuario` guarda el nombre de usuario 30 días para rellenar el login, y `sort` / `per_page` guardan la preferencia del listado 30 días.
   **Nunca** se guarda en una cookie la contraseña, su hash ni el id del usuario. La única cookie que da acceso es la de *Remember me*, que lleva un token aleatorio de un solo uso (ver [Remember me](#remember-me-pt05)).
 - El `state` y el `code_verifier` de OAuth van en **sesión**: si fueran en cookie, el propio navegador podría leerlos o cambiarlos.
 
@@ -111,6 +112,25 @@ Si se marca la casilla al hacer login, el usuario entra solo durante **30 días*
 - La caducidad la calcula y la comprueba MySQL (`NOW() + INTERVAL 30 DAY`), para no depender de la zona horaria de PHP.
 
 **Login con Google:** el *Remember me* solo se ofrece en el login con usuario y contraseña. Google ya mantiene su propia sesión, así que volver a entrar con Google es un solo clic.
+
+## Ordenación y posts por página (Pt05)
+
+En la Home, al lado de *UMAMUSUME*, hay un formulario GET con dos desplegables y el botón *Apply*:
+
+| Opción (`?orden=`) | Texto | `ORDER BY` |
+|---|---|---|
+| `newest` (por defecto) | Newest first | `data_creacio DESC, id DESC` |
+| `oldest` | Oldest first | `data_creacio ASC, id ASC` |
+| `az` | Name A→Z | `titol ASC, id ASC` |
+| `za` | Name Z→A | `titol DESC, id DESC` |
+
+Y `?por_pagina=` acepta 5, 10 (por defecto), 15 o 20: múltiplos de 5 porque la cuadrícula tiene 5 columnas.
+
+- **Lista blanca.** `ORDER BY` no admite placeholders de PDO: un placeholder siempre es un *valor* (como `'titol'` entre comillas), no un nombre de columna. Por eso `sqlOrden()` (modelo) traduce cada clave a un texto SQL fijo con `match`. Lo que escribe el usuario nunca llega al SQL; cualquier otra cosa (`?orden=DROP TABLE…`) cae en el `default` (*newest*). El nº por página solo se acepta si está en `POR_PAGINA_OPCIONES` (`in_array` estricto) y se enlaza en el `LIMIT` con `bindValue(..., PDO::PARAM_INT)`.
+- **Desempate por `id`.** Si dos personajes tienen la misma fecha o el mismo nombre, el `id` fija el orden y no saltan de una página a otra.
+- **Se recuerda en cookies** `sort` y `per_page` (30 días, `HttpOnly`, `SameSite=Lax`). Prioridad: lo de la URL → lo de la cookie → el valor por defecto (`preferenciaListado()` en el controlador). La cookie también se valida, porque el usuario la puede editar. Uso cookie y no sesión porque es una preferencia no sensible que debe durar entre visitas, también sin login.
+- **Todo viaja junto.** Los enlaces *Previous/Next* llevan búsqueda, orden y nº por página. El buscador manda el orden en campos ocultos y el formulario de orden manda la búsqueda. Al cambiar el orden o el nº por página se vuelve a la página 1.
+- **Sin envío automático al cambiar el desplegable**, a propósito: cambiar de página sin pulsar nada desorienta a quien navega con teclado o lector de pantalla (WCAG 3.2.2). Hay que pulsar *Apply*.
 
 ## reCAPTCHA tras 3 intentos fallidos
 

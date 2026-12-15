@@ -14,20 +14,24 @@ $personajes   = $d['personajes'];
 $pagina       = $d['pagina'];
 $totalPaginas = $d['totalPaginas'];
 $busqueda     = $d['busqueda'];
+$orden        = $d['orden'];
+$porPagina    = $d['porPagina'];
 
 // Estado de los botones Anterior / Següent
 $hayAnterior  = $pagina > 1;
 $haySiguiente = $pagina < $totalPaginas;
 
-/** URL de una página conservando la búsqueda. */
-function urlPagina(int $n, string $busqueda): string
+/** URL de una página conservando la búsqueda, el orden y el nº por página. */
+function urlPagina(int $n, string $busqueda, string $orden, int $porPagina): string
 {
-    $params = ['pagina' => $n];
+    $params = ['pagina' => $n, 'orden' => $orden, 'por_pagina' => $porPagina];
     if ($busqueda !== '') {
         $params['q'] = $busqueda;
     }
     return 'index.php?' . http_build_query($params);
 }
+
+$selectClass = 'rounded-full border border-black bg-white px-3 py-1 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-brand-pink';
 
 $title = 'Characters · Umamusume: Pretty Derby';
 include __DIR__ . '/includes/head.php';
@@ -40,6 +44,9 @@ include __DIR__ . '/includes/header.php';
         <h1 class="text-[length:clamp(26px,1.878vw,48px)] font-bold leading-none">CHARACTERS</h1>
 
         <form action="index.php" method="get" class="flex w-56 items-center gap-3">
+            <!-- Al buscar se mantiene el orden y el nº por página elegidos -->
+            <input type="hidden" name="orden" value="<?= e($orden) ?>">
+            <input type="hidden" name="por_pagina" value="<?= (int) $porPagina ?>">
             <label for="q" class="sr-only">Search character</label>
             <input id="q" name="q" type="search" placeholder="Search" value="<?= e($busqueda) ?>"
                    class="w-full rounded-full border border-black bg-white px-4 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-pink">
@@ -52,7 +59,31 @@ include __DIR__ . '/includes/header.php';
         </form>
     </div>
 
-    <h2 class="mt-6 text-[length:clamp(22px,1.565vw,40px)] font-bold leading-none xl:mt-[1.88vw]">UMAMUSUME</h2>
+    <div class="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-between xl:mt-[1.88vw]">
+        <h2 class="text-[length:clamp(22px,1.565vw,40px)] font-bold leading-none">UMAMUSUME</h2>
+
+        <!-- Orden y nº por página. Formulario GET: la URL se puede guardar o compartir.
+             Sin envío automático al cambiar el desplegable: cambiar de página sin pulsar nada
+             desorienta a quien navega con teclado o lector de pantalla (WCAG 3.2.2). -->
+        <form action="index.php" method="get" class="flex flex-wrap items-center justify-center gap-2 text-xs font-bold">
+            <?php if ($busqueda !== ''): ?>
+                <input type="hidden" name="q" value="<?= e($busqueda) ?>">
+            <?php endif; ?>
+            <label for="orden">Sort by:</label>
+            <select id="orden" name="orden" class="<?= $selectClass ?>">
+                <?php foreach (ORDENES as $clave => $texto): ?>
+                    <option value="<?= e($clave) ?>" <?= $clave === $orden ? 'selected' : '' ?>><?= e($texto) ?></option>
+                <?php endforeach; ?>
+            </select>
+            <label for="por_pagina" class="ml-2">Per page:</label>
+            <select id="por_pagina" name="por_pagina" class="<?= $selectClass ?>">
+                <?php foreach (POR_PAGINA_OPCIONES as $n): ?>
+                    <option value="<?= $n ?>" <?= $n === $porPagina ? 'selected' : '' ?>><?= $n ?></option>
+                <?php endforeach; ?>
+            </select>
+            <button type="submit" class="ml-1 rounded-full border border-black bg-brand-pink px-4 py-1 text-white hover:brightness-110">Apply</button>
+        </form>
+    </div>
 
     <?php if (empty($personajes)): ?>
         <p class="mt-10 text-center text-sm font-bold">
@@ -105,7 +136,7 @@ include __DIR__ . '/includes/header.php';
     <!-- DIV 2: estado de los botones Anterior / Següent -->
     <div id="paginacio" class="mt-10 flex items-center justify-center gap-4 text-sm font-bold">
         <?php if ($hayAnterior): ?>
-            <a href="<?= e(urlPagina($pagina - 1, $busqueda)) ?>" class="rounded-full border border-black bg-brand-pink px-5 py-1.5 text-white hover:brightness-110">&laquo; Previous</a>
+            <a href="<?= e(urlPagina($pagina - 1, $busqueda, $orden, $porPagina)) ?>" class="rounded-full border border-black bg-brand-pink px-5 py-1.5 text-white hover:brightness-110">&laquo; Previous</a>
         <?php else: ?>
             <span aria-disabled="true" class="cursor-not-allowed rounded-full border border-gray-400 bg-gray-200 px-5 py-1.5 text-gray-500">&laquo; Previous</span>
         <?php endif; ?>
@@ -113,7 +144,7 @@ include __DIR__ . '/includes/header.php';
         <span>Page <?= $pagina ?> of <?= $totalPaginas ?></span>
 
         <?php if ($haySiguiente): ?>
-            <a href="<?= e(urlPagina($pagina + 1, $busqueda)) ?>" class="rounded-full border border-black bg-brand-pink px-5 py-1.5 text-white hover:brightness-110">Next &raquo;</a>
+            <a href="<?= e(urlPagina($pagina + 1, $busqueda, $orden, $porPagina)) ?>" class="rounded-full border border-black bg-brand-pink px-5 py-1.5 text-white hover:brightness-110">Next &raquo;</a>
         <?php else: ?>
             <span aria-disabled="true" class="cursor-not-allowed rounded-full border border-gray-400 bg-gray-200 px-5 py-1.5 text-gray-500">Next &raquo;</span>
         <?php endif; ?>
