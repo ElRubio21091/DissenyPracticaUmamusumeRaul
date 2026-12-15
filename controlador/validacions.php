@@ -32,21 +32,40 @@ function validarFortalezaPassword(string $password): array
     return $errores;
 }
 
+/** Formato del nombre de usuario (registro y perfil). Devuelve el error o null si está bien. */
+function errorUsername(string $username): ?string
+{
+    if ($username === '') {
+        return 'Username is required.';
+    }
+    if (!preg_match('/^[A-Za-z0-9_]{3,30}$/', $username)) {
+        return 'Username must be 3 to 30 characters: letters, numbers and underscore.';
+    }
+    return null;
+}
+
+/** Formato del email (registro y perfil). Devuelve el error o null si está bien. */
+function errorEmail(string $email): ?string
+{
+    if ($email === '') {
+        return 'Email is required.';
+    }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 100) {
+        return 'The email is not valid.';
+    }
+    return null;
+}
+
 /** Valida los datos del formulario de registro (sin consultar la BDD). */
 function validarRegistro(string $username, string $email, string $password, string $password2): array
 {
     $errores = [];
 
-    if ($username === '') {
-        $errores['username'] = 'Username is required.';
-    } elseif (!preg_match('/^[A-Za-z0-9_]{3,30}$/', $username)) {
-        $errores['username'] = 'Username must be 3 to 30 characters: letters, numbers and underscore.';
+    if ($error = errorUsername($username)) {
+        $errores['username'] = $error;
     }
-
-    if ($email === '') {
-        $errores['email'] = 'Email is required.';
-    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 100) {
-        $errores['email'] = 'The email is not valid.';
+    if ($error = errorEmail($email)) {
+        $errores['email'] = $error;
     }
 
     if ($password === '') {

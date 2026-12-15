@@ -147,6 +147,35 @@ function exigirAdmin(): void
     }
 }
 
+/**
+ * Ruta del avatar del usuario logueado (o null), para la cabecera.
+ * Se lee de la BDD (no de la sesión) y se guarda en static durante la petición, como esAdmin().
+ */
+function avatarUsuario(): ?string
+{
+    static $avatar = false;
+    if ($avatar === false) {
+        $avatar = estaLogueado() ? avatarDeUsuario(usuarioId()) : null;
+    }
+    return $avatar;
+}
+
+/**
+ * Tras cambiar el username en el perfil: la cabecera lo lee de la sesión, así que se actualiza ahí.
+ * La cookie "ultimo_usuario" también, para que el login no se rellene con el nombre antiguo.
+ */
+function cambiarNombreEnSesion(string $username): void
+{
+    $_SESSION['usuario_username'] = $username;
+    if (isset($_COOKIE[COOKIE_ULTIMO_USUARIO])) {
+        setcookie(COOKIE_ULTIMO_USUARIO, $username, [
+            'expires'  => time() + 30 * 24 * 3600,
+            'path'     => '/',
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+}
 
 /* ---------- Remember me ---------- */
 

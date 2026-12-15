@@ -34,6 +34,51 @@ function existeEmail(string $email): bool
     return (bool) $stmt->fetchColumn();
 }
 
+/* ---------- Perfil ---------- */
+
+/**
+ * Datos del perfil de un usuario. password_hash solo se usa en el servidor para
+ * password_verify() (y para saber si es una cuenta solo de Google: NULL); nunca se imprime.
+ */
+function obtenerUsuarioPerfil(int $id): array|false
+{
+    $stmt = getConexion()->prepare('SELECT id, username, email, password_hash, avatar FROM usuaris WHERE id = :id');
+    $stmt->execute([':id' => $id]);
+    return $stmt->fetch();
+}
+
+/** ¿Usa OTRO usuario ese username? (al editar el perfil, el propio no cuenta como repetido) */
+function usernameOcupadoPorOtro(string $username, int $id): bool
+{
+    $stmt = getConexion()->prepare('SELECT 1 FROM usuaris WHERE username = :u AND id <> :id');
+    $stmt->execute([':u' => $username, ':id' => $id]);
+    return (bool) $stmt->fetchColumn();
+}
+
+/** ¿Usa OTRO usuario ese email? */
+function emailOcupadoPorOtro(string $email, int $id): bool
+{
+    $stmt = getConexion()->prepare('SELECT 1 FROM usuaris WHERE email = :e AND id <> :id');
+    $stmt->execute([':e' => $email, ':id' => $id]);
+    return (bool) $stmt->fetchColumn();
+}
+
+/** Guarda username, email y avatar. Lanza PDOException (23000) si el UNIQUE detecta un duplicado. */
+function actualizarPerfil(int $id, string $username, string $email, ?string $avatar): void
+{
+    $stmt = getConexion()->prepare('UPDATE usuaris SET username = :u, email = :e, avatar = :a WHERE id = :id');
+    $stmt->execute([':u' => $username, ':e' => $email, ':a' => $avatar, ':id' => $id]);
+}
+
+/** Solo la ruta del avatar (para la cabecera, y para borrar el fichero al borrar el usuario). */
+function avatarDeUsuario(int $id): ?string
+{
+    $stmt = getConexion()->prepare('SELECT avatar FROM usuaris WHERE id = :id');
+    $stmt->execute([':id' => $id]);
+    $avatar = $stmt->fetchColumn();
+    return is_string($avatar) ? $avatar : null;
+}
+
 /** Busca un usuario por username O email (el login admite ambos). */
 function buscarUsuarioPorIdentificador(string $identificador): array|false
 {

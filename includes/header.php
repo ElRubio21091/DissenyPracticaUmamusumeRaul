@@ -23,7 +23,15 @@
                     <!-- Solo los administradores ven este enlace (la página lo vuelve a comprobar en el servidor) -->
                     <a href="admin_usuarios.php"<?= basename($_SERVER['SCRIPT_NAME']) === 'admin_usuarios.php' ? ' aria-current="page"' : '' ?> class="rounded-full border border-black bg-brand-pink px-6 py-2 hover:brightness-110">Manage users</a>
                 <?php endif; ?>
-                <span class="px-2" title="Logged in"><?= e(usuarioNombre()) ?></span>
+                <!-- Nombre (y avatar) del usuario: enlace a su perfil. El texto oculto dice a dónde lleva sin quitar el nombre visible -->
+                <a href="perfil.php"<?= basename($_SERVER['SCRIPT_NAME']) === 'perfil.php' ? ' aria-current="page"' : '' ?> class="flex items-center gap-2 rounded-full px-2 py-1 hover:underline">
+                    <?php if (asset_exists(avatarUsuario())): ?>
+                        <img src="<?= e(avatarUsuario()) ?>" alt="" class="h-8 w-8 rounded-full border border-black bg-white object-cover">
+                    <?php else: ?>
+                        <span aria-hidden="true" class="flex h-8 w-8 items-center justify-center rounded-full border border-black bg-brand-pink uppercase"><?= e(mb_substr(usuarioNombre() ?? '?', 0, 1)) ?></span>
+                    <?php endif; ?>
+                    <span><span class="sr-only">My profile: </span><?= e(usuarioNombre()) ?></span>
+                </a>
                 <!-- Logout por POST + CSRF: un simple enlace permitiría cerrar sesión desde otra web -->
                 <form action="logout.php" method="post">
                     <?= campoCsrf() ?>

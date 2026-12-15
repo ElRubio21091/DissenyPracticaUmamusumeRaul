@@ -9,6 +9,7 @@
 
 require_once __DIR__ . '/../config/sesion.php';
 require_once __DIR__ . '/../modelo/usuarios.php';
+require_once __DIR__ . '/perfil.php';   // CARPETA_AVATARES y borrarImagenSubida(), para borrar su foto de perfil
 
 /** Datos que necesita la vista de gestión de usuarios. Solo para admins. */
 function datosGestionUsuarios(): array
@@ -41,7 +42,9 @@ function procesarBorradoUsuario(): void
     }
 
     try {
+        $avatar = avatarDeUsuario($id);   // se lee antes de borrar: después la fila ya no existe
         if (borrarUsuarioPasandoPersonajes($id, usuarioId())) {
+            borrarImagenSubida($avatar, CARPETA_AVATARES);
             flash('ok', 'User deleted. Their characters now belong to you.');
         } else {
             flash('error', 'That user does not exist or is an administrator.');

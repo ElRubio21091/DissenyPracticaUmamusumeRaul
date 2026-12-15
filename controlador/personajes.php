@@ -421,10 +421,11 @@ function procesarBorradoPersonaje(): void
 }
 
 /**
- * Guarda la imagen subida (ya validada) con un nombre aleatorio.
+ * Guarda la imagen subida (ya validada) con un nombre aleatorio, en la carpeta indicada
+ * (por defecto la de personajes; el perfil usa la de avatares).
  * Devuelve la ruta relativa para la BDD o null si no se subió nada.
  */
-function guardarImagenSubida(array $archivo): ?string
+function guardarImagenSubida(array $archivo, string $carpetaRelativa = CARPETA_SUBIDAS): ?string
 {
     if (($archivo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
         return null;
@@ -435,20 +436,20 @@ function guardarImagenSubida(array $archivo): ?string
     // Nombre aleatorio: nunca usamos el nombre original del cliente
     $nombre = bin2hex(random_bytes(16)) . '.' . $ext;
 
-    $carpeta = dirname(__DIR__) . '/' . CARPETA_SUBIDAS;
+    $carpeta = dirname(__DIR__) . '/' . $carpetaRelativa;
     if (!is_dir($carpeta) && !mkdir($carpeta, 0755, true)) {
         throw new RuntimeException('The uploads folder cannot be created.');
     }
     if (!move_uploaded_file($archivo['tmp_name'], $carpeta . $nombre)) {
         throw new RuntimeException('The image could not be saved.');
     }
-    return CARPETA_SUBIDAS . $nombre;
+    return $carpetaRelativa . $nombre;
 }
 
-/** Borra una imagen del disco, pero SOLO si está en la carpeta de subidas (no toca assets/). */
-function borrarImagenSubida(?string $ruta): void
+/** Borra una imagen del disco, pero SOLO si está en la carpeta de subidas indicada (no toca assets/). */
+function borrarImagenSubida(?string $ruta, string $carpetaRelativa = CARPETA_SUBIDAS): void
 {
-    if ($ruta !== null && str_starts_with($ruta, CARPETA_SUBIDAS) && basename($ruta) === substr($ruta, strlen(CARPETA_SUBIDAS))) {
+    if ($ruta !== null && str_starts_with($ruta, $carpetaRelativa) && basename($ruta) === substr($ruta, strlen($carpetaRelativa))) {
         $fichero = dirname(__DIR__) . '/' . $ruta;
         if (is_file($fichero)) {
             unlink($fichero);
