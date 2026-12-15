@@ -22,6 +22,14 @@
             }
         }
     </script>
+    <style>
+        /* Foco de teclado bien visible en toda la web.
+           Doble anillo: blanco pegado al elemento (box-shadow) y negro por fuera (outline).
+           Así destaca sobre cualquier fondo: el azul de la cabecera, el lila de los botones o el fondo claro.
+           :focus-visible solo aparece al navegar con teclado, no al hacer clic con el ratón.
+           Los campos de texto que usan "focus:outline-none" + anillo lila siguen con su anillo. */
+        :focus-visible { outline: 3px solid #000; outline-offset: 3px; box-shadow: 0 0 0 3px #fff; }
+    </style>
 </head>
 <body class="min-h-screen flex flex-col bg-brand-paper font-sans text-black">
 <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:font-bold">
