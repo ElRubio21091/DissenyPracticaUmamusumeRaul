@@ -239,6 +239,22 @@
 
     /* ---------- Bloques principales (al final, cuando ya está todo preparado) ---------- */
 
-    prepararDesplegable(document.getElementById('toggle-info'), document.getElementById('bloque-info'));
+    var main = document.getElementById('main');
+    var botonInfo = document.getElementById('toggle-info');
+    var bloqueInfo = document.getElementById('bloque-info');
+    prepararDesplegable(botonInfo, bloqueInfo);
+
+    // El CSS usa data-info para ensanchar o estrechar la columna del formulario.
+    // data-animar solo se pone al pulsar, así el cambio se anima pero la carga de la página no.
+    function marcarInfo() {
+        main.dataset.info = bloqueInfo.hidden ? 'cerrada' : 'abierta';
+    }
+    if (main && botonInfo && bloqueInfo) {
+        marcarInfo();
+        botonInfo.addEventListener('click', function () {
+            main.dataset.animar = '1';
+            marcarInfo();
+        });
+    }
     prepararDesplegable(document.getElementById('toggle-outfits'), document.getElementById('bloque-outfits'));
 })();
