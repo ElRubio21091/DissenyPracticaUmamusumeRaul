@@ -13,7 +13,7 @@ Frontend con **Tailwind CSS (CDN)**; backend en **PHP + PDO + MySQL**.
 2. *(Opcional)* Importar `sql/pt05_Raul_Rubio_dades_prova.sql`: crea el usuario normal `trainer` (contraseña `Trainer123`), el **administrador `admin` (contraseña `Admin1234`)** y 10 personajes de ejemplo.
 3. Servir la carpeta con Apache/XAMPP en `C:\xampp\htdocs\ProjecteBackendDisseny\umamusume` (usuario `root`, sin contraseña, como pide el enunciado). Abrir `http://localhost/ProjecteBackendDisseny/umamusume/`. Esa ruta importa: las páginas de error del `.htaccess` la usan (ver [Seguridad del servidor](#seguridad-del-servidor-pt05)).
 4. Las carpetas `uploads/characters/` y `uploads/avatars/` necesitan permiso de escritura (las imágenes que suben los usuarios).
-5. Copiar `.env.example` como `.env` y rellenar las credenciales (el `.env` se entrega aparte, nunca en GitHub): `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (ver [Login con Google](#login-con-google-oauth-20)) y `RECAPTCHA_SITE_KEY` y `RECAPTCHA_SECRET_KEY` (ver [reCAPTCHA](#recaptcha-tras-3-intentos-fallidos)). Sin `.env` la web funciona igual: el botón de Google avisa de que no está configurado y, tras 3 intentos fallidos, el login se bloquea 15 minutos en vez de mostrar el captcha. Las líneas `DB_*` y `APP_DEBUG` pueden quedarse como están: si faltan, se usan `localhost` / `pt05_raul_rubio` / `root` sin contraseña y los errores no se muestran en pantalla.
+5. Copiar `.env.example` como `.env` y pegar las claves del documento de Google adjunto a la entrega (ver [Entrega de las claves](#entrega-de-las-claves)): `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (ver [Login con Google](#login-con-google-oauth-20)) y `RECAPTCHA_SITE_KEY` y `RECAPTCHA_SECRET_KEY` (ver [reCAPTCHA](#recaptcha-tras-3-intentos-fallidos)). Sin `.env` la web funciona igual: el botón de Google avisa de que no está configurado y, tras 3 intentos fallidos, el login se bloquea 15 minutos en vez de mostrar el captcha. Las líneas `DB_*` y `APP_DEBUG` pueden quedarse como están: si faltan, se usan `localhost` / `pt05_raul_rubio` / `root` sin contraseña y los errores no se muestran en pantalla.
 6. *(Recomendado)* Activar en `C:\xampp\php\php.ini` las 3 líneas de [php.ini](#phpini-configuración-global) y reiniciar Apache.
 
 **Requisitos:** PHP 8 con las extensiones `pdo_mysql`, `mbstring` y `fileinfo` (XAMPP las trae activadas) y MySQL/MariaDB.
@@ -40,6 +40,8 @@ Las imágenes de los personajes de prueba están en `assets/img/characters/` (in
 | Paginación (de la Pt03) | 10 por página (2 filas × 5, como el diseño), página por defecto 1, `Anterior`/`Següent` deshabilitados en los extremos, y dos `div` (`#articles` y `#paginacio`). Funciona junto con el buscador. |
 | Ordenación y posts por página (Pt05) | Desplegables *Sort by* (más nuevos, más antiguos, A→Z, Z→A) y *Per page* (5, 10, 15, 20) en la Home. Ver [Ordenación y posts por página](#ordenación-y-posts-por-página-pt05). |
 | Editar perfil (Pt05) | *My profile* (`perfil.php`, enlace en el nombre de la cabecera): avatar, username y email con los datos actuales ya rellenados. Ver [Editar perfil](#editar-perfil-pt05). |
+| Usuario administrador (Pt05) | `admin` / `Admin1234`: *Manage users* para borrar usuarios; sus personajes pasan al admin. Ver [Usuario administrador](#usuario-administrador-pt05). |
+| Seguridad del servidor (Pt05) | `.htaccess` (páginas de error, sin listado, bloqueo de IP, ficheros y carpetas internas → 403, anti-hotlinking, cabeceras), `WEBS_AUTORIZADAS` en `config/config.php`, credenciales en `.env` y `open_basedir` en `php.ini`. Ver [Seguridad del servidor](#seguridad-del-servidor-pt05). |
 | Barra de búsqueda (Pt05) | Busca en el nombre y en el voice actor, y **mantiene lo buscado** (también al volver a la Home). Ver [Barra de búsqueda](#barra-de-búsqueda-pt05). |
 | Formulario de crear / editar | `personaje_form.php`: nombre, VA, descripción e imagen principal, más los datos opcionales de *General info* (frase, cumpleaños, altura, peso) y la gestión de **outfits** (renombrar, cambiar imagen, borrar y añadir hasta 3 nuevos por envío, máximo 10 por personaje). Todo se guarda en una transacción; si algo falla, se deshacen los cambios y las imágenes recién subidas. **Rediseño (Pt05):** al entrar solo se ven los campos obligatorios; *Additional info* abre los opcionales a la derecha (el bloque obligatorio se desliza a la izquierda, mientras el título, *Additional outfits* y *Create* se quedan quietos, con una transición de 0,35 s, desactivada si el sistema pide reducir movimiento) y *Additional outfits* abre los outfits debajo, de uno en uno (cada outfit rellenado se encoge en una tarjeta con miniatura). Se abren solos al editar si tienen datos o si hay errores. El título, los campos y los botones (incluido *Create*) empiezan en el mismo borde izquierdo. Es mejora progresiva (`assets/js/personaje_form.js`): sin JavaScript se ve todo abierto y funciona igual. |
 | Foco de teclado visible | Regla global `:focus-visible` en `includes/head.php`: doble anillo, blanco pegado al elemento y negro por fuera, para que destaque sobre cualquier fondo (el azul de la cabecera, el lila de los botones o el fondo claro). Solo aparece al navegar con teclado, no al hacer clic. |
@@ -85,7 +87,7 @@ Se hace en una **transacción** (`borrarUsuarioPasandoPersonajes()`): primero `U
 
 **Decisiones:**
 - Sin librerías (Composer): así se ve el flujo completo y la práctica sigue funcionando con solo XAMPP.
-- Las credenciales van en `.env` (en `.gitignore`), nunca en el código ni en Git. Solo se sube `.env.example` vacío.
+- Las credenciales van en `.env` (en `.gitignore`), nunca en el código. Solo se sube `.env.example` como plantilla vacía; las claves se entregan aparte (ver [Entrega de las claves](#entrega-de-las-claves)).
 - Las cuentas creadas con Google no tienen contraseña local: el login por formulario las rechaza con el mismo mensaje genérico.
 - `CURLOPT_SSL_VERIFYPEER` activado: el servidor comprueba que habla con Google de verdad.
 
@@ -227,10 +229,18 @@ Como se dijo en clase, la configuración de seguridad de Apache va en el **`.hta
 - **`WEBS_AUTORIZADAS = ['localhost', '127.0.0.1']`.** `bootstrap.php` corta con **400** cualquier petición cuya cabecera `Host` no esté en la lista. El `Host` lo manda el navegador y se puede falsificar; como la URL de vuelta del login con Google se construye con él, un `Host` falso podría mandar al usuario a otra web (*Host header injection*). Para entrar con otro nombre o IP, se añade a la lista.
 - **`APP_DEBUG`** (del `.env`): solo con `APP_DEBUG=1` se enseñan los errores en pantalla; si no, `display_errors` se pone a 0 con `ini_set` y van solo al log.
 
-### `.env` (secretos, nunca a GitHub)
+### `.env` (secretos)
 
 - **Credenciales de la BDD:** `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`, leídas en `config/conexion.php`. Si no están, se usan las del enunciado (`localhost` / `pt05_raul_rubio` / `root` / sin contraseña). Así se puede poner una contraseña a MySQL sin tocar el código.
 - La función `env()` está en `config/env.php`. La usan la conexión, el modo debug, Google y el reCAPTCHA.
+- El `.env` está en `.gitignore` y no se sube a GitHub.
+
+### Entrega de las claves
+
+En GitHub, `.env.example` es solo una **plantilla**: los nombres de las variables, sin las claves.
+Las claves (Google y reCAPTCHA) se entregan **aparte, en un documento de Google adjunto a la entrega**, compartido solo con el profesorado. Para evaluar: copiar `.env.example` como `.env` y pegar en él los valores del documento.
+
+Así los secretos nunca pasan por Git. Lo que se sube a un repositorio queda en su historial aunque después se borre.
 
 ### `php.ini` (configuración global)
 
@@ -272,7 +282,7 @@ config/       config.php (WEBS_AUTORIZADAS, debug) · env.php (lee el .env) · c
               sesion.php (sesión, cookies, flash, CSRF) · oauth.php (Google) · recaptcha.php
 modelo/       usuarios.php · personajes.php (consultas SQL)
 controlador/  auth.php · oauth.php · personajes.php · perfil.php · admin.php · validacions.php (lógica)
-.env.example  plantilla de secretos (Google, reCAPTCHA, BDD, debug); el .env real no se sube
+.env.example  plantilla de secretos (Google, reCAPTCHA, BDD, debug), sin valores; el .env real no se sube
 includes/     head, header, footer, logo, social, flash, helpers, bootstrap (piezas de vista)
 assets/       img/ (logo, personajes de prueba) · js/ (formulario de personaje, perfil, selector de ficheros)
 sql/          esquema y datos de prueba
@@ -283,4 +293,4 @@ uploads/      imágenes subidas por usuarios (characters/, avatars/)
 
 - Recuperación de contraseña (opcional en el enunciado): no implementada.
 - De los botones de redes sociales solo funciona Google; Reddit, Facebook y X son decorativos.
-- El enlace *Fan letters* de la cabecera es un marcador, aún sin página.
+- El enlace *Fan letters* de la cabecera lleva a una página "Coming soon": la sección aún no está hecha.
