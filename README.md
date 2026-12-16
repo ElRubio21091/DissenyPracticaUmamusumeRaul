@@ -13,7 +13,7 @@ Frontend con **Tailwind CSS (CDN)**; backend en **PHP + PDO + MySQL**.
 2. *(Opcional)* Importar `sql/pt05_Raul_Rubio_dades_prova.sql`: crea el usuario normal `trainer` (contraseña `Trainer123`), el **administrador `admin` (contraseña `Admin1234`)** y 10 personajes de ejemplo.
 3. Servir la carpeta con Apache/XAMPP en `C:\xampp\htdocs\ProjecteBackendDisseny\umamusume` (usuario `root`, sin contraseña, como pide el enunciado). Abrir `http://localhost/ProjecteBackendDisseny/umamusume/`. Esa ruta importa: las páginas de error del `.htaccess` la usan (ver [Seguridad del servidor](#seguridad-del-servidor-pt05)).
 4. Las carpetas `uploads/characters/` y `uploads/avatars/` necesitan permiso de escritura (las imágenes que suben los usuarios).
-5. Copiar `.env.example` como `.env` y pegar las claves del documento de Google adjunto a la entrega (ver [Entrega de las claves](#entrega-de-las-claves)): `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (ver [Login con Google](#login-con-google-oauth-20)) y `RECAPTCHA_SITE_KEY` y `RECAPTCHA_SECRET_KEY` (ver [reCAPTCHA](#recaptcha-tras-3-intentos-fallidos)). Sin `.env` la web funciona igual: el botón de Google avisa de que no está configurado y, tras 3 intentos fallidos, el login se bloquea 15 minutos en vez de mostrar el captcha. Las líneas `DB_*` y `APP_DEBUG` pueden quedarse como están: si faltan, se usan `localhost` / `pt05_raul_rubio` / `root` sin contraseña y los errores no se muestran en pantalla.
+5. Crear el `.env` en la raíz del proyecto con el contenido del `.txt` adjunto a la entrega (ver [Entrega de las claves](#entrega-de-las-claves)). `.env.example` es la plantilla con los mismos nombres. Lleva `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (ver [Login con Google](#login-con-google-oauth-20)) y `RECAPTCHA_SITE_KEY` y `RECAPTCHA_SECRET_KEY` (ver [reCAPTCHA](#recaptcha-tras-3-intentos-fallidos)). Sin `.env` la web funciona igual: el botón de Google avisa de que no está configurado y, tras 3 intentos fallidos, el login se bloquea 15 minutos en vez de mostrar el captcha. Las líneas `DB_*` y `APP_DEBUG` pueden quedarse como están: si faltan, se usan `localhost` / `pt05_raul_rubio` / `root` sin contraseña y los errores no se muestran en pantalla.
 6. *(Recomendado)* Activar en `C:\xampp\php\php.ini` las 3 líneas de [php.ini](#phpini-configuración-global) y reiniciar Apache.
 
 **Requisitos:** PHP 8 con las extensiones `pdo_mysql`, `mbstring` y `fileinfo` (XAMPP las trae activadas) y MySQL/MariaDB.
@@ -238,7 +238,7 @@ Como se dijo en clase, la configuración de seguridad de Apache va en el **`.hta
 ### Entrega de las claves
 
 En GitHub, `.env.example` es solo una **plantilla**: los nombres de las variables, sin las claves.
-Las claves (Google y reCAPTCHA) se entregan **aparte, en un documento de Google adjunto a la entrega**, compartido solo con el profesorado. Para evaluar: copiar `.env.example` como `.env` y pegar en él los valores del documento.
+El `.env` completo (con las claves de Google y reCAPTCHA) se entrega **aparte, en un fichero `.txt` adjunto a la entrega**, solo para el profesorado. Para evaluar: crear en la raíz del proyecto un fichero llamado `.env` y pegar en él todo el contenido del `.txt` (o renombrar el `.txt` a `.env`).
 
 Así los secretos nunca pasan por Git. Lo que se sube a un repositorio queda en su historial aunque después se borre.
 
