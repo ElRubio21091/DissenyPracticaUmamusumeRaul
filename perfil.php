@@ -30,10 +30,10 @@ $columna = 'mx-auto w-full max-w-sm sm:w-[24.75rem] sm:max-w-none';
 $sangria = 'sm:pl-[7.75rem]';
 ?>
 
-<main id="main" tabindex="-1" class="mx-auto w-full max-w-5xl flex-1 px-4 pb-10 pt-10 sm:pt-[5vw]">
+<main id="main" tabindex="-1" class="mx-auto w-full max-w-5xl flex-1 px-4 pb-10 pt-8 sm:pt-6">
     <h1 class="<?= $columna ?> <?= $sangria ?> text-2xl font-bold">MY PROFILE</h1>
 
-    <form id="form-perfil" action="perfil.php" method="post" enctype="multipart/form-data" class="<?= $columna ?> mt-8 space-y-4" novalidate>
+    <form id="form-perfil" action="perfil.php" method="post" enctype="multipart/form-data" class="<?= $columna ?> mt-5 space-y-4" novalidate>
         <?= campoCsrf() ?>
 
         <?php if (!empty($errores['general'])): ?>
@@ -42,25 +42,28 @@ $sangria = 'sm:pl-[7.75rem]';
             </div>
         <?php endif; ?>
 
-        <!-- Avatar: el actual (o la inicial), cambiarlo o quitarlo -->
-        <div class="<?= $filaClass ?> sm:items-start">
-            <label for="avatar" class="<?= $labelClass ?> sm:pt-8">Avatar:</label>
-            <div>
-                <div class="mb-2 flex items-center gap-3 px-3 sm:px-0">
-                    <img id="avatar-preview" alt="Avatar preview"
-                         <?= $hayAvatar ? 'src="' . e($datos['avatar']) . '"' : 'hidden' ?>
-                         class="h-20 w-20 rounded-full border border-black bg-white object-cover">
-                    <span id="avatar-inicial" aria-hidden="true" <?= $hayAvatar ? 'hidden' : '' ?>
-                          class="flex h-20 w-20 items-center justify-center rounded-full border border-black bg-brand-pink text-3xl font-bold uppercase text-white"><?= e(mb_substr($datos['username'] !== '' ? $datos['username'] : (usuarioNombre() ?? '?'), 0, 1)) ?></span>
-                    <?php if ($hayAvatar): ?>
-                        <label class="flex items-center gap-1 text-xs font-bold">
-                            <input type="checkbox" name="quitar_avatar" value="1" id="quitar-avatar" class="h-3.5 w-3.5 accent-brand-pink">
-                            Remove avatar
-                        </label>
-                    <?php endif; ?>
-                </div>
-                <input id="avatar" name="avatar" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="avatar-ayuda"
-                       class="w-full rounded-full border border-black bg-white py-1 pl-1 pr-3 text-xs file:mr-3 file:rounded-full file:border-0 file:bg-brand-pink file:px-4 file:py-1 file:font-bold file:text-white">
+        <!-- Avatar actual (o la inicial) y la casilla para quitarlo, encima y alineados con los campos -->
+        <div class="<?= $sangria ?> flex items-center gap-3 px-3 sm:px-0">
+            <img id="avatar-preview" alt="Avatar preview"
+                 <?= $hayAvatar ? 'src="' . e($datos['avatar']) . '"' : 'hidden' ?>
+                 class="h-20 w-20 rounded-full border border-black bg-white object-cover">
+            <span id="avatar-inicial" aria-hidden="true" <?= $hayAvatar ? 'hidden' : '' ?>
+                  class="flex h-20 w-20 items-center justify-center rounded-full border border-black bg-brand-pink text-3xl font-bold uppercase text-white"><?= e(mb_substr($datos['username'] !== '' ? $datos['username'] : (usuarioNombre() ?? '?'), 0, 1)) ?></span>
+            <?php if ($hayAvatar): ?>
+                <label class="flex items-center gap-1 text-xs font-bold">
+                    <input type="checkbox" name="quitar_avatar" value="1" id="quitar-avatar" class="h-3.5 w-3.5 accent-brand-pink">
+                    Remove avatar
+                </label>
+            <?php endif; ?>
+        </div>
+
+        <!-- Fila con dos líneas de rejilla: etiqueta y campo en la 1ª (centrados entre sí),
+             ayuda y error en la 2ª, bajo el campo (col-start-2). Así la ayuda no descentra la etiqueta. -->
+        <div class="<?= $filaClass ?>">
+            <label for="avatar" class="<?= $labelClass ?>">Avatar:</label>
+            <input id="avatar" name="avatar" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="avatar-ayuda"
+                   class="w-full rounded-full border border-black bg-white py-1 pl-1 pr-3 text-xs file:mr-3 file:rounded-full file:border-0 file:bg-brand-pink file:px-4 file:py-1 file:font-bold file:text-white">
+            <div class="sm:col-start-2">
                 <p id="avatar-ayuda" class="<?= $ayudaClass ?>">JPG, PNG or WEBP, max 2 MB.</p>
                 <?= errorCampo($errores, 'avatar') ?>
             </div>
@@ -87,12 +90,12 @@ $sangria = 'sm:pl-[7.75rem]';
                     <?= errorCampo($errores, 'email') ?>
                 </div>
             </div>
-            <div class="<?= $filaClass ?> sm:items-start">
-                <label for="password_actual" class="<?= $labelClass ?> sm:pt-2">Current password:</label>
-                <div>
-                    <!-- Nunca se rellena: las contraseñas no se devuelven al navegador -->
-                    <input id="password_actual" name="password_actual" type="password" autocomplete="current-password"
-                           aria-describedby="password-ayuda" class="<?= $inputClass ?>">
+            <div class="<?= $filaClass ?>">
+                <label for="password_actual" class="<?= $labelClass ?>">Current password:</label>
+                <!-- Nunca se rellena: las contraseñas no se devuelven al navegador -->
+                <input id="password_actual" name="password_actual" type="password" autocomplete="current-password"
+                       aria-describedby="password-ayuda" class="<?= $inputClass ?>">
+                <div class="sm:col-start-2">
                     <p id="password-ayuda" class="<?= $ayudaClass ?>">Only needed if you change your email.</p>
                     <?= errorCampo($errores, 'password_actual') ?>
                 </div>
