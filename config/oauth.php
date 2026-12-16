@@ -14,38 +14,11 @@
  * (ignorado por Git). Hay un `.env.example` como plantilla.
  */
 
+require_once __DIR__ . '/env.php';   // env()
+
 const GOOGLE_AUTH_URL     = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_URL    = 'https://oauth2.googleapis.com/token';
 const GOOGLE_USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
-
-/**
- * Lee el fichero .env de la raíz del proyecto (formato CLAVE=valor).
- * Se lee una sola vez por petición. Devuelve null si la clave no existe.
- */
-function env(string $clave): ?string
-{
-    static $valores = null;
-
-    if ($valores === null) {
-        $valores = [];
-        $ruta = __DIR__ . '/../.env';
-        if (is_readable($ruta)) {
-            foreach (file($ruta, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $linea) {
-                $linea = trim($linea);
-                // Comentarios y líneas sin "=" se ignoran
-                if ($linea === '' || $linea[0] === '#' || !str_contains($linea, '=')) {
-                    continue;
-                }
-                [$k, $v] = explode('=', $linea, 2);
-                // Quita comillas opcionales: CLAVE="valor"
-                $valores[trim($k)] = trim(trim($v), "\"'");
-            }
-        }
-    }
-
-    $valor = $valores[$clave] ?? '';
-    return $valor === '' ? null : $valor;
-}
 
 /** ¿Están configuradas las credenciales de Google? Si no, el botón avisa en lugar de fallar. */
 function googleConfigurado(): bool
