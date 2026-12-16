@@ -1,0 +1,86 @@
+# Autor: Raul Rubio - Pt05
+# .htaccess (raíz del proyecto)
+# Configuración de seguridad de Apache para esta carpeta y todas sus subcarpetas.
+# Se aplica en cada petición, sin reiniciar Apache (necesita "AllowOverride All", que XAMPP trae en htdocs).
+# uploads/.htaccess añade además que en la carpeta de subidas nunca se ejecute PHP.
+
+# ---------- 1. Fichero de arranque ----------
+# Al pedir la carpeta (/umamusume/) se sirve index.php.
+DirectoryIndex index.php
+
+# ---------- 2. Sin listado de carpetas ----------
+# Si una carpeta no tiene index, Apache no enseña la lista de sus ficheros (XAMPP la enseña por defecto).
+Options -Indexes
+
+# ---------- 3. No revelar la versión de Apache ----------
+# Las páginas de error propias de Apache no muestran "Apache/2.4.x (Win64) PHP/8.2.x".
+ServerSignature Off
+
+# ---------- 4. Páginas de error personalizadas ----------
+# La ruta va desde la raíz del servidor (si se mueve el proyecto de carpeta, hay que cambiarla).
+# 403 y 404 → error.php, con el estilo de la web (lee el código de REDIRECT_STATUS).
+# 500 → HTML estático: si el que falla es PHP, una página de error en PHP también podría fallar.
+ErrorDocument 403 /ProjecteBackendDisseny/umamusume/error.php
+ErrorDocument 404 /ProjecteBackendDisseny/umamusume/error.php
+ErrorDocument 500 /ProjecteBackendDisseny/umamusume/error500.html
+
+# ---------- 5. Bloquear una IP o un rango ----------
+# Todos pueden entrar menos ese rango. 203.0.113.0/24 es un rango "de ejemplo" reservado para
+# documentación (RFC 5737): así se ve cómo se hace sin bloquear a nadie de verdad (ni a mí).
+<RequireAll>
+    Require all granted
+    Require not ip 203.0.113.0/24
+</RequireAll>
+
+# ---------- 6. Ficheros que nunca se deben servir ----------
+# .env (secretos), .gitignore, .htaccess, y copias de SQL, logs, notas (.md), etc. → 403.
+<FilesMatch "^\.|\.(sql|md|log|ini|bak|sh)$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # ---------- 7. Carpetas internas → 403 ----------
+    # Solo se piden por URL las páginas de la raíz, assets/ y uploads/. El resto lo incluye PHP desde dentro
+    # (require), así que no hace falta que el navegador llegue a ellas: si lo intenta, 403.
+    RewriteRule ^(\.git|\.notas|sql|config|modelo|controlador|includes)(/|$) - [F,L]
+
+    # ---------- 8. Anti-hotlinking ----------
+    # Si otra web pone <img src="...nuestras imágenes...">, se responde 403: no gastan nuestro ancho de banda.
+    # Se mira la cabecera Referer (desde qué página se pide la imagen):
+    #   - vacía: se permite (escribir la URL a mano, o navegadores que no la mandan);
+    #   - de localhost o 127.0.0.1 (los mismos que WEBS_AUTORIZADAS en config/config.php): se permite;
+    #   - cualquier otra: 403.
+    RewriteCond %{HTTP_REFERER} !^$
+    RewriteCond %{HTTP_REFERER} !^https?://(localhost|127\.0\.0\.1)(:[0-9]+)?/ [NC]
+    RewriteRule \.(jpe?g|png|gif|webp|svg)$ - [F,NC,L]
+
+    # ---------- 9. Redirecciones (explicadas, DESACTIVADAS en local) ----------
+    # Redirección 301 = "movido para siempre" (el navegador y Google lo recuerdan). Ejemplo:
+    #   Redirect 301 /ProjecteBackendDisseny/umamusume/home.php /ProjecteBackendDisseny/umamusume/index.php
+    #
+    # Quitar el "www." (en localhost no hay www):
+    #   RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+    #   RewriteRule ^ http://%1%{REQUEST_URI} [R=301,L]
+    #
+    # Forzar HTTPS (en localhost el tráfico no sale del PC y el certificado sería autofirmado;
+    # en producción se activa con un certificado real, p. ej. Let's Encrypt):
+    #   RewriteCond %{HTTPS} off
+    #   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    # ---------- 10. Cabeceras de seguridad ----------
+    # No adivinar el tipo de un fichero: un "imagen.png" con HTML dentro no se ejecutará como página.
+    Header always set X-Content-Type-Options "nosniff"
+    # Ninguna otra web puede meter estas páginas en un iframe (evita el clickjacking).
+    Header always set X-Frame-Options "DENY"
+    # A otras webs solo se les dice el dominio de origen, no la URL entera (que puede llevar ?q=búsqueda).
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    # No decir qué versión de PHP hay detrás (complementa a expose_php=Off del php.ini).
+    Header always unset X-Powered-By
+    Header unset X-Powered-By
+    # Con HTTPS activado (punto 9) se añadiría HSTS: el navegador solo volvería a entrar por HTTPS.
+    #   Header always set Strict-Transport-Security "max-age=31536000"
+</IfModule>

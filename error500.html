@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<!--
+    Autor: Raul Rubio - Pt05
+    error500.html
+    Página de error 500 (ErrorDocument 500 en el .htaccess).
+    HTML estático a propósito: si el error viene de PHP o de la base de datos, una página
+    hecha en PHP también podría fallar. Sin Tailwind ni fuentes externas: CSS mínimo aquí dentro.
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Something went wrong · Umamusume: Pretty Derby</title>
+    <style>
+        body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: #F3F0F0; color: #000;
+               font-family: system-ui, sans-serif; text-align: center; }
+        main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 4rem 1rem; }
+        .codigo { font-size: 4rem; font-weight: bold; color: #B8349F; margin: 0; }
+        h1 { font-size: 1.5rem; margin: 0; }
+        a { border: 1px solid #000; border-radius: 9999px; background: #B8349F; color: #fff; font-weight: bold;
+            padding: .5rem 2rem; text-decoration: none; }
+        a:focus-visible { outline: 3px solid #000; outline-offset: 3px; box-shadow: 0 0 0 3px #fff; }
+        footer { background: #4543FF; color: #fff; font-weight: bold; font-size: .875rem; padding: 1.25rem 1rem; }
+    </style>
+</head>
+<body>
+<main>
+    <p class="codigo" aria-hidden="true">500</p>
+    <h1>Something went wrong</h1>
+    <p>The server could not complete your request. Please try again in a few minutes.</p>
+    <a href="/ProjecteBackendDisseny/umamusume/index.php">Back to Home</a>
+</main>
+<footer><p lang="ca">Projecte Intermodular DAW 2 &middot; Raul Rubio Monje</p></footer>
+</body>
+</html>
