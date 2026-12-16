@@ -11,9 +11,10 @@ Frontend con **Tailwind CSS (CDN)**; backend en **PHP + PDO + MySQL**.
 
 1. Importar `sql/pt05_Raul_Rubio.sql` en phpMyAdmin (crea la BDD `pt05_raul_rubio` y las tablas).
 2. *(Opcional)* Importar `sql/pt05_Raul_Rubio_dades_prova.sql`: crea el usuario normal `trainer` (contraseña `Trainer123`), el **administrador `admin` (contraseña `Admin1234`)** y 10 personajes de ejemplo.
-3. Servir la carpeta con Apache/XAMPP (usuario `root`, sin contraseña, como pide el enunciado). Abrir `index.php`.
+3. Servir la carpeta con Apache/XAMPP en `C:\xampp\htdocs\ProjecteBackendDisseny\umamusume` (usuario `root`, sin contraseña, como pide el enunciado). Abrir `http://localhost/ProjecteBackendDisseny/umamusume/`. Esa ruta importa: las páginas de error del `.htaccess` la usan (ver [Seguridad del servidor](#seguridad-del-servidor-pt05)).
 4. Las carpetas `uploads/characters/` y `uploads/avatars/` necesitan permiso de escritura (las imágenes que suben los usuarios).
-5. Copiar `.env.example` como `.env` y rellenar las credenciales: `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (ver [Login con Google](#login-con-google-oauth-20)) y `RECAPTCHA_SITE_KEY` y `RECAPTCHA_SECRET_KEY` (ver [reCAPTCHA](#recaptcha-tras-3-intentos-fallidos)). Sin `.env` la web funciona igual: el botón de Google avisa de que no está configurado y, tras 3 intentos fallidos, el login se bloquea 15 minutos en vez de mostrar el captcha.
+5. Copiar `.env.example` como `.env` y rellenar las credenciales (el `.env` se entrega aparte, nunca en GitHub): `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (ver [Login con Google](#login-con-google-oauth-20)) y `RECAPTCHA_SITE_KEY` y `RECAPTCHA_SECRET_KEY` (ver [reCAPTCHA](#recaptcha-tras-3-intentos-fallidos)). Sin `.env` la web funciona igual: el botón de Google avisa de que no está configurado y, tras 3 intentos fallidos, el login se bloquea 15 minutos en vez de mostrar el captcha. Las líneas `DB_*` y `APP_DEBUG` pueden quedarse como están: si faltan, se usan `localhost` / `pt05_raul_rubio` / `root` sin contraseña y los errores no se muestran en pantalla.
+6. *(Recomendado)* Activar en `C:\xampp\php\php.ini` las 3 líneas de [php.ini](#phpini-configuración-global) y reiniciar Apache.
 
 **Requisitos:** PHP 8 con las extensiones `pdo_mysql`, `mbstring` y `fileinfo` (XAMPP las trae activadas) y MySQL/MariaDB.
 **Se necesita conexión a internet**: Tailwind CSS y la tipografía (Google Fonts) se cargan por CDN.
@@ -200,6 +201,55 @@ Con **3 contraseñas incorrectas en los últimos 15 minutos** (para ese usuario 
 
 Un *article* es un personaje: `titol` = nombre, `cos` = descripción. `va` (doblador) e `imatge` son campos extra que pedía el diseño.
 
+## Seguridad del servidor (Pt05)
+
+Como se dijo en clase, la configuración de seguridad de Apache va en el **`.htaccess`**; la de PHP que solo se puede poner globalmente, en el **`php.ini`**; los secretos, en el **`.env`**; y la configuración no secreta de la aplicación, en un **fichero PHP de config**.
+
+### `.htaccess` (raíz del proyecto)
+
+| Medida | Directiva | Por qué |
+|---|---|---|
+| Fichero de arranque | `DirectoryIndex index.php` | Al pedir la carpeta se sirve la Home. |
+| Sin listado de carpetas | `Options -Indexes` | XAMPP enseña la lista de ficheros de una carpeta sin index (p. ej. `uploads/`). Ahora: 403. |
+| Páginas de error propias | `ErrorDocument 403/404 → error.php`, `500 → error500.html` | Con el estilo de la web y sin datos técnicos. La 500 es HTML estático: si falla PHP, una página en PHP también podría fallar. |
+| Bloquear una IP o rango | `Require not ip 203.0.113.0/24` dentro de `<RequireAll>` | Rango "de ejemplo" reservado para documentación (RFC 5737): se ve cómo se hace sin bloquear a nadie real. |
+| Ficheros sensibles | `<FilesMatch>` → `Require all denied` | `.env`, `.gitignore`, `.htaccess`, `*.sql`, `*.md`, `*.log`… → 403. |
+| Carpetas internas | `RewriteRule ^(\.git\|\.notas\|sql\|config\|modelo\|controlador\|includes)(/\|$) - [F]` | Solo se piden por URL las páginas de la raíz, `assets/` y `uploads/`. El resto lo carga PHP con `require`. |
+| Anti-hotlinking | `RewriteCond %{HTTP_REFERER}` + `[F]` en `.jpg/.png/.gif/.webp/.svg` | Otra web no puede poner nuestras imágenes en su página (gastando nuestro ancho de banda). Se permite el Referer vacío y el de `localhost` / `127.0.0.1`. El Referer se puede falsificar: protege frente a otras webs, no frente a quien descarga a mano. |
+| Cabeceras de seguridad | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, sin `X-Powered-By` | No adivinar tipos de fichero, nada de iframes de otras webs (*clickjacking*), no filtrar URLs completas (con la búsqueda) a otras webs, no decir la versión de PHP. |
+| Sin firma | `ServerSignature Off` | Las páginas de error de Apache no muestran su versión. |
+| Redirecciones (comentadas) | `Redirect 301`, quitar `www.`, HTTP → HTTPS (+ HSTS) | Explicadas en el fichero. En localhost no hay `www` ni certificado real; en producción se activarían (Let's Encrypt). |
+
+`uploads/.htaccess` añade que en la carpeta de subidas **nunca se ejecute PHP**.
+
+### `config/config.php` (no secreto, sí va a GitHub)
+
+- **`WEBS_AUTORIZADAS = ['localhost', '127.0.0.1']`.** `bootstrap.php` corta con **400** cualquier petición cuya cabecera `Host` no esté en la lista. El `Host` lo manda el navegador y se puede falsificar; como la URL de vuelta del login con Google se construye con él, un `Host` falso podría mandar al usuario a otra web (*Host header injection*). Para entrar con otro nombre o IP, se añade a la lista.
+- **`APP_DEBUG`** (del `.env`): solo con `APP_DEBUG=1` se enseñan los errores en pantalla; si no, `display_errors` se pone a 0 con `ini_set` y van solo al log.
+
+### `.env` (secretos, nunca a GitHub)
+
+- **Credenciales de la BDD:** `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`, leídas en `config/conexion.php`. Si no están, se usan las del enunciado (`localhost` / `pt05_raul_rubio` / `root` / sin contraseña). Así se puede poner una contraseña a MySQL sin tocar el código.
+- La función `env()` está en `config/env.php`. La usan la conexión, el modo debug, Google y el reCAPTCHA.
+
+### `php.ini` (configuración global)
+
+El `php.ini` no está en el repositorio (es de cada XAMPP) y afecta a **todas** las webs del servidor. Cambios recomendados en `C:\xampp\php\php.ini`, y después **reiniciar Apache**:
+
+```ini
+open_basedir = "C:/xampp/htdocs/ProjecteBackendDisseny/umamusume;C:/xampp/tmp"
+expose_php = Off
+display_errors = Off
+```
+
+- **`open_basedir`:** PHP solo puede abrir ficheros de estas carpetas (`include`, `file()`, `move_uploaded_file`, `unlink`…). Si hubiera un fallo que dejara elegir qué fichero leer, no podría salir del proyecto (p. ej. `C:/xampp/passwords.txt`). `C:/xampp/tmp` hace falta porque ahí van las **sesiones** y las **subidas temporales**. Es el mínimo imprescindible (*mínimo privilegio*). Probado: login, subidas, borrado de imágenes, login con Google y reCAPTCHA siguen funcionando (cURL lee sus certificados por su cuenta, sin pasar por `open_basedir`).
+- **`expose_php = Off`:** no se anuncia la versión de PHP.
+- **`display_errors = Off`:** los errores no salen en pantalla. A diferencia del `ini_set` de `config.php`, también oculta los errores de sintaxis.
+
+**Límites conocidos:**
+- La cabecera `Server: Apache/2.4.x (Win64) PHP/8.x` solo se puede recortar en `httpd.conf` (`ServerTokens Prod`), no en el `.htaccess`.
+- `ErrorDocument 500` cubre los errores de Apache; si PHP falla después de empezar a enviar la página, Apache ya no puede cambiarla.
+
 ## Seguridad (decisiones)
 
 - **Inyección SQL:** todas las consultas son Prepared Statements con `ATTR_EMULATE_PREPARES = false`. Los comodines `%` y `_` del buscador se escapan.
@@ -214,13 +264,19 @@ Un *article* es un personaje: `titol` = nombre, `cos` = descripción. `va` (dobl
 index.php, login.php, register.php, logout.php   → páginas (solo vista + llamada al controlador)
 oauth_google.php, oauth_callback.php             → inicio y retorno del login con Google
 personaje.php, personaje_form.php, personaje_borrar.php
-config/       conexion.php (PDO) · sesion.php (sesión, cookies, flash, CSRF) · oauth.php (.env y llamadas a Google)
+perfil.php                                       → editar el perfil
+admin_usuarios.php, admin_usuario_borrar.php     → gestión de usuarios (admin)
+error.php, error500.html                         → páginas de error (ErrorDocument)
+.htaccess     seguridad de Apache (uploads/.htaccess: sin PHP en las subidas)
+config/       config.php (WEBS_AUTORIZADAS, debug) · env.php (lee el .env) · conexion.php (PDO)
+              sesion.php (sesión, cookies, flash, CSRF) · oauth.php (Google) · recaptcha.php
 modelo/       usuarios.php · personajes.php (consultas SQL)
-controlador/  auth.php · oauth.php · personajes.php · validacions.php (lógica)
-.env.example  plantilla de credenciales de Google (el .env real no se sube)
+controlador/  auth.php · oauth.php · personajes.php · perfil.php · admin.php · validacions.php (lógica)
+.env.example  plantilla de secretos (Google, reCAPTCHA, BDD, debug); el .env real no se sube
 includes/     head, header, footer, logo, social, flash, helpers, bootstrap (piezas de vista)
+assets/       img/ (logo, personajes de prueba) · js/ (formulario de personaje, perfil, selector de ficheros)
 sql/          esquema y datos de prueba
-uploads/      imágenes subidas por usuarios
+uploads/      imágenes subidas por usuarios (characters/, avatars/)
 ```
 
 ## Pendiente / no incluido
