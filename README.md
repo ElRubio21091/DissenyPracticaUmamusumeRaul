@@ -39,6 +39,7 @@ Las imágenes de los personajes de prueba están en `assets/img/characters/` (in
 | Paginación (de la Pt03) | 10 por página (2 filas × 5, como el diseño), página por defecto 1, `Anterior`/`Següent` deshabilitados en los extremos, y dos `div` (`#articles` y `#paginacio`). Funciona junto con el buscador. |
 | Ordenación y posts por página (Pt05) | Desplegables *Sort by* (más nuevos, más antiguos, A→Z, Z→A) y *Per page* (5, 10, 15, 20) en la Home. Ver [Ordenación y posts por página](#ordenación-y-posts-por-página-pt05). |
 | Editar perfil (Pt05) | *My profile* (`perfil.php`, enlace en el nombre de la cabecera): avatar, username y email con los datos actuales ya rellenados. Ver [Editar perfil](#editar-perfil-pt05). |
+| Barra de búsqueda (Pt05) | Busca en el nombre y en el voice actor, y **mantiene lo buscado** (también al volver a la Home). Ver [Barra de búsqueda](#barra-de-búsqueda-pt05). |
 | Formulario de crear / editar | `personaje_form.php`: nombre, VA, descripción e imagen principal, más los datos opcionales de *General info* (frase, cumpleaños, altura, peso) y la gestión de **outfits** (renombrar, cambiar imagen, borrar y añadir hasta 3 nuevos por envío, máximo 10 por personaje). Todo se guarda en una transacción; si algo falla, se deshacen los cambios y las imágenes recién subidas. **Rediseño (Pt05):** al entrar solo se ven los campos obligatorios; *Additional info* abre los opcionales a la derecha (el bloque obligatorio se desliza a la izquierda, mientras el título, *Additional outfits* y *Create* se quedan quietos, con una transición de 0,35 s, desactivada si el sistema pide reducir movimiento) y *Additional outfits* abre los outfits debajo, de uno en uno (cada outfit rellenado se encoge en una tarjeta con miniatura). Se abren solos al editar si tienen datos o si hay errores. El título, los campos y los botones (incluido *Create*) empiezan en el mismo borde izquierdo. Es mejora progresiva (`assets/js/personaje_form.js`): sin JavaScript se ve todo abierto y funciona igual. |
 | Foco de teclado visible | Regla global `:focus-visible` en `includes/head.php`: doble anillo, blanco pegado al elemento y negro por fuera, para que destaque sobre cualquier fondo (el azul de la cabecera, el lila de los botones o el fondo claro). Solo aparece al navegar con teclado, no al hacer clic. |
 | Detalle del personaje | `personaje.php`: carrusel de outfits accesible (botones reales, `aria-live`), VA, frase, General Info y descripción. |
@@ -132,6 +133,23 @@ El nombre de usuario de la cabecera (con su avatar, o la inicial si no tiene) es
 - **Vista previa** del avatar con JavaScript (`assets/js/perfil.js`). Sin JS funciona igual.
 
 Decisión: no se incluye cambiar la contraseña, para mantener el perfil sencillo (avatar, username y email).
+
+## Barra de búsqueda (Pt05)
+
+- **Dónde busca:** en el **nombre** y en el **voice actor**, lo que se ve en la tarjeta de la Home. Es una búsqueda "contiene", sin distinguir mayúsculas: `titol LIKE '%texto%' OR va LIKE '%texto%'`.
+- **Dos placeholders con el mismo valor** (`:q1`, `:q2`): con prepares reales (`ATTR_EMULATE_PREPARES = false`) no se puede repetir un mismo placeholder en la consulta. La condición está en una constante (`SQL_BUSQUEDA`) que usan el `COUNT(*)` y el listado, así el total y la paginación siempre cuadran.
+- **Se mantiene lo buscado:**
+  - El texto se queda en la caja y viaja en los enlaces de página y en el formulario de orden.
+  - Además se guarda en la **sesión**: si entras en un personaje y vuelves a *Home*, sigue la misma búsqueda.
+  - Prioridad: `?q=` de la URL → la de la sesión → ninguna. `?q=` vacío la borra.
+  - Uso sesión y no cookie porque lo que alguien busca puede ser personal: se olvida al cerrar sesión o el navegador.
+- **Siempre se ve que hay un filtro:** *"5 results for "ta"" · Clear search*, o *No characters match… · See all* si no hay resultados. Los dos enlaces van a `index.php?q=`, que borra la búsqueda guardada.
+- **Seguridad:**
+  - Prepared statements.
+  - `%` y `_` escritos por el usuario se escapan (`escaparLike()`): buscar `%` no devuelve todo.
+  - Máximo 100 caracteres (`maxlength` y `mb_substr` en el servidor).
+  - Si llega un array (`?q[]=`) se ignora.
+  - Al pintar se usa `e()`, para evitar XSS.
 
 ## Ordenación y posts por página (Pt05)
 
