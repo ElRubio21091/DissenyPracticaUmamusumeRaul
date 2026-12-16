@@ -14,6 +14,7 @@ $personajes   = $d['personajes'];
 $pagina       = $d['pagina'];
 $totalPaginas = $d['totalPaginas'];
 $busqueda     = $d['busqueda'];
+$total        = $d['total'];
 $orden        = $d['orden'];
 $porPagina    = $d['porPagina'];
 
@@ -47,8 +48,8 @@ include __DIR__ . '/includes/header.php';
             <!-- Al buscar se mantiene el orden y el nº por página elegidos -->
             <input type="hidden" name="orden" value="<?= e($orden) ?>">
             <input type="hidden" name="por_pagina" value="<?= (int) $porPagina ?>">
-            <label for="q" class="sr-only">Search character</label>
-            <input id="q" name="q" type="search" placeholder="Search" value="<?= e($busqueda) ?>"
+            <label for="q" class="sr-only">Search by name or voice actor</label>
+            <input id="q" name="q" type="search" placeholder="Search" maxlength="<?= BUSQUEDA_MAX ?>" value="<?= e($busqueda) ?>"
                    class="w-full rounded-full border border-black bg-white px-4 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-pink">
             <button type="submit" aria-label="Search"
                     class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-black bg-white hover:bg-brand-pink/20">
@@ -89,13 +90,22 @@ include __DIR__ . '/includes/header.php';
         <p class="mt-10 text-center text-sm font-bold">
             <?php if ($busqueda !== ''): ?>
                 No characters match "<?= e($busqueda) ?>".
-                <a href="index.php" class="text-brand-pink hover:underline">See all</a>
+                <!-- ?q= vacío borra la búsqueda guardada en la sesión (un simple index.php la mantendría) -->
+                <a href="index.php?q=" class="text-brand-pink hover:underline">See all</a>
             <?php else: ?>
                 There are no characters yet.
                 <a href="login.php" class="text-brand-pink hover:underline">Log in</a> to create the first one.
             <?php endif; ?>
         </p>
     <?php else: ?>
+
+    <?php if ($busqueda !== ''): ?>
+        <!-- Búsqueda activa (se mantiene al volver a Home): se dice qué se está filtrando y cómo quitarlo -->
+        <p class="mt-4 text-center text-sm font-bold sm:text-left">
+            <?= $total ?> <?= $total === 1 ? 'result' : 'results' ?> for "<?= e($busqueda) ?>"
+            <a href="index.php?q=" class="ml-2 text-brand-pink hover:underline">Clear search</a>
+        </p>
+    <?php endif; ?>
 
     <!-- DIV 1: los personajes de esta página -->
     <div id="articles">

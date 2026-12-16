@@ -9,11 +9,26 @@
 
 require_once __DIR__ . '/../config/conexion.php';
 
-/** Total de personajes; si hay búsqueda, solo los que coinciden con el nombre. */
+/**
+ * Condición de búsqueda: el texto puede estar en el nombre o en el voice actor (lo que se ve en la tarjeta).
+ * Dos placeholders distintos (:q1, :q2) aunque lleven el mismo valor: con prepares reales
+ * (ATTR_EMULATE_PREPARES = false) no se puede repetir el mismo nombre de placeholder en una consulta.
+ * La usan contarPersonajes() y listarPersonajesPaginado(), así el total y la página siempre coinciden.
+ */
+const SQL_BUSQUEDA = '(titol LIKE :q1 OR va LIKE :q2)';
+
+/** Valores para SQL_BUSQUEDA: % delante y detrás = "contiene" (con % y _ del usuario escapados). */
+function valoresBusqueda(string $busqueda): array
+{
+    $patron = '%' . escaparLike($busqueda) . '%';
+    return [':q1' => $patron, ':q2' => $patron];
+}
+
+/** Total de personajes; si hay búsqueda, solo los que coinciden en el nombre o el VA. */
 function contarPersonajes(string $busqueda = ''): int
 {
-    $stmt = getConexion()->prepare('SELECT COUNT(*) FROM articles WHERE titol LIKE :q');
-    $stmt->execute([':q' => '%' . escaparLike($busqueda) . '%']);
+    $stmt = getConexion()->prepare('SELECT COUNT(*) FROM articles WHERE ' . SQL_BUSQUEDA);
+    $stmt->execute(valoresBusqueda($busqueda));
     return (int) $stmt->fetchColumn();
 }
 
@@ -41,11 +56,14 @@ function listarPersonajesPaginado(string $busqueda, int $limite, int $desplazami
 {
     $sql = 'SELECT id, usuari_id, titol, va, imatge
             FROM articles
-            WHERE titol LIKE :q
+            WHERE ' . SQL_BUSQUEDA . '
             ORDER BY ' . sqlOrden($orden) . '
             LIMIT :limite OFFSET :desplazamiento';
     $stmt = getConexion()->prepare($sql);
-    $stmt->bindValue(':q', '%' . escaparLike($busqueda) . '%');
+    // bindValue uno a uno (y no execute([...])) porque LIMIT/OFFSET necesitan PDO::PARAM_INT
+    foreach (valoresBusqueda($busqueda) as $placeholder => $valor) {
+        $stmt->bindValue($placeholder, $valor);
+    }
     $stmt->bindValue(':limite', $limite, PDO::PARAM_INT);
     $stmt->bindValue(':desplazamiento', $desplazamiento, PDO::PARAM_INT);
     $stmt->execute();

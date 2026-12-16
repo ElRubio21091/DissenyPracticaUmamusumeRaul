@@ -62,6 +62,33 @@ const CARPETA_SUBIDAS = 'uploads/characters/';
 const OUTFITS_MAX = 10;
 const OUTFITS_NUEVOS_POR_FORM = 3;
 
+/** Longitud máxima del texto de búsqueda (lo mismo que maxlength en la caja). */
+const BUSQUEDA_MAX = 100;
+
+/**
+ * Texto que se está buscando. Se mantiene lo buscado:
+ *   - Si viene ?q= en la URL (el buscador, los enlaces de página o "Clear search"), se usa y se guarda en la sesión.
+ *     Vacío (?q=) = borrar la búsqueda.
+ *   - Si no viene (p. ej. al volver a Home desde un personaje), se recupera la de la sesión.
+ * En sesión y no en cookie: lo que alguien busca puede ser personal y no hace falta guardarlo
+ * en el navegador más allá de la visita. Se olvida al cerrar sesión o el navegador.
+ */
+function busquedaActual(): string
+{
+    if (array_key_exists('q', $_GET)) {
+        // is_string: con ?q[]=x llegaría un array y trim() daría un error fatal
+        $busqueda = is_string($_GET['q']) ? mb_substr(trim($_GET['q']), 0, BUSQUEDA_MAX) : '';
+        if ($busqueda === '') {
+            unset($_SESSION['busqueda']);
+        } else {
+            $_SESSION['busqueda'] = $busqueda;
+        }
+        return $busqueda;
+    }
+    $guardada = $_SESSION['busqueda'] ?? '';
+    return is_string($guardada) ? $guardada : '';
+}
+
 /**
  * Prepara los datos de la Home: personajes de la página actual, paginación, búsqueda, orden y nº por página.
  * Si no hay ningún artículo en toda la BDD y el usuario está logueado,
@@ -70,8 +97,7 @@ const OUTFITS_NUEVOS_POR_FORM = 3;
 function datosHome(): array
 {
     try {
-        // is_string: con ?q[]=x llegaría un array y trim() daría un error fatal
-        $busqueda = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
+        $busqueda = busquedaActual();
 
         // Orden y nº por página: URL > cookie > por defecto, siempre dentro de la lista blanca
         $orden     = preferenciaListado('orden', COOKIE_ORDEN, array_keys(ORDENES), array_key_first(ORDENES));
